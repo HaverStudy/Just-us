@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리만의 공간 · Our Space</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #fff8fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #e11d48;
+      --accent-soft: #ffe4e6;
+      --border: #f3e8ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 14px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .sub { font-size: 0.82rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(225, 29, 72, 0.04);
+    }
+    input, textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.95rem;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 11px 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    button {
+      border: none;
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-soft { background: var(--accent-soft); color: var(--accent); }
+    .btn-light { background: #f3f4f6; color: #374151; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 9px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stack > * + * { margin-top: 10px; }
+    .hidden { display: none !important; }
+    .msg { font-size: 0.85rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+
+    .post-meta { font-size: 0.8rem; color: var(--muted); }
+    .post-content { white-space: pre-wrap; margin: 10px 0; font-size: 0.98rem; }
+    .post-img {
+      width: 100%;
+      max-height: 460px;
+      object-fit: cover;
+      border-radius: 12px;
+      margin: 8px 0 10px;
+      background: #f9fafb;
+    }
+    .comments {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .comment-item {
+      background: #fdf2f4;
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 7px;
+      font-size: 0.88rem;
+    }
+    .comment-author { font-weight: 700; font-size: 0.78rem; color: #9f1239; }
+    .comment-form { display: flex; gap: 6px; margin-top: 8px; }
+    .comment-form input { padding: 8px 11px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>💗 Our Space</h1>
+        <div id="userInfo" class="sub">둘만의 비공개 공간</div>
+      </div>
+      <button type="button" id="logoutBtn" class="btn-light btn-sm hidden">로그아웃</button>
+    </header>
+
+    <!-- 로그인 카드 -->
+    <div id="authCard" class="card">
+      <h2 style="margin:0 0 6px; font-size:1.05rem;">로그인</h2>
+      <div class="sub" style="margin-bottom:12px;">허용된 두 계정만 입장할 수 있습니다.</div>
+      <form id="loginForm" class="stack">
+        <input type="email" id="emailInput" placeholder="이메일 주소" required autocomplete="email" />
+        <input type="password" id="passwordInput" placeholder="비밀번호" required autocomplete="current-password" />
+        <button type="submit" id="loginBtn" class="btn-primary">입장하기</button>
+      </form>
+      <div id="authMsg" class="msg"></div>
+    </div>
+
+    <!-- 메인 앱 영역 -->
+    <div id="appArea" class="hidden">
+      <div class="card">
+        <form id="postForm" class="stack">
+          <textarea id="postContent" placeholder="오늘 있었던 일이나 하고 싶은 말을 남겨보세요..."></textarea>
+          <div class="between">
+            <input type="file" id="photoInput" accept="image/*" style="width:auto; max-width:260px; padding:7px;" />
+            <button type="submit" id="postBtn" class="btn-primary">게시하기</button>
+          </div>
+        </form>
+        <div id="postMsg" class="msg"></div>
+      </div>
+
+      <div id="feedList"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 여기 두 줄만 본인 Supabase 값으로 수정하세요!
+    // =========================================================
+    var SUPABASE_URL = "https://lowioambysfdhxcxndli.supabase.co";
+    var SUPABASE_KEY = "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r";
+
+    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var currentUser = null;
+    var signedUrlCache = {};
+
+    function $(id) { return document.getElementById(id); }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatDate(iso) {
+      try {
+        return new Date(iso).toLocaleString("ko-KR", {
+          month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      } catch (e) {
+        return iso;
+      }
+    }
+
+    async function getPhotoUrl(path) {
+      if (!path) return "";
+      if (signedUrlCache[path]) return signedUrlCache[path];
+      var res = await sb.storage.from("photos").createSignedUrl(path, 3600);
+      if (res.error || !res.data) return "";
+      signedUrlCache[path] = res.data.signedUrl;
+      return res.data.signedUrl;
+    }
+
+    async function refreshSession() {
+      var res = await sb.auth.getSession();
+      currentUser = (res.data && res.data.session && res.data.session.user) || null;
+
+      if (currentUser) {
+        $("authCard").classList.add("hidden");
+        $("appArea").classList.remove("hidden");
+        $("logoutBtn").classList.remove("hidden");
+        $("userInfo").textContent = currentUser.email + " 님 접속 중";
+        await loadFeed();
+      } else {
+        $("authCard").classList.remove("hidden");
+        $("appArea").classList.add("hidden");
+        $("logoutBtn").classList.add("hidden");
+        $("userInfo").textContent = "둘만의 비공개 공간";
+        $("feedList").innerHTML = "";
+      }
+    }
+
+    async function loadFeed() {
+      $("postMsg").textContent = "불러오는 중...";
+      var postsRes = await sb.from("posts").select("*").order("created_at", { ascending: false });
+      if (postsRes.error) {
+        $("postMsg").textContent = "피드 불러오기 실패: " + postsRes.error.message;
+        return;
+      }
+
+      var commentsRes = await sb.from("comments").select("*").order("created_at", { ascending: true });
+      var commentsByPost = {};
+      if (!commentsRes.error && commentsRes.data) {
+        commentsRes.data.forEach(function (c) {
+          if (!commentsByPost[c.post_id]) commentsByPost[c.post_id] = [];
+          commentsByPost[c.post_id].push(c);
+        });
+      }
+
+      var posts = postsRes.data || [];
+      $("postMsg").textContent = "";
+
+      if (!posts.length) {
+        $("feedList").innerHTML = '<div class="card" style="text-align:center; color:#6b7280;">아직 올라온 글이 없어요. 첫 기록을 남겨보세요!</div>';
+        return;
+      }
+
+      var html = "";
+      for (var i = 0; i < posts.length; i++) {
+        var p = posts[i];
+        var imgUrl = p.image_path ? await getPhotoUrl(p.image_path) : "";
+        var likes = Array.isArray(p.liked_by) ? p.liked_by : [];
+        var isLiked = currentUser && likes.indexOf(currentUser.email) !== -1;
+        var pComments = commentsByPost[p.id] || [];
+        var isMine = currentUser && p.author_email === currentUser.email;
+
+        html += '<div class="card" data-post-id="' + p.id + '">';
+        html += '  <div class="between">';
+        html += '    <span class="post-meta"><strong>' + escapeHtml(p.author_email) + '</strong> · ' + escapeHtml(formatDate(p.created_at)) + '</span>';
+        if (isMine) {
+          html += '    <button type="button" class="btn-light btn-sm del-post-btn" data-id="' + p.id + '" data-path="' + escapeHtml(p.image_path || "") + '">삭제</button>';
+        }
+        html += '  </div>';
+        if (p.content) {
+          html += '  <div class="post-content">' + escapeHtml(p.content) + '</div>';
+        }
+        if (imgUrl) {
+          html += '  <img src="' + escapeHtml(imgUrl) + '" alt="첨부 사진" class="post-img" loading="lazy" />';
+        }
+        html += '  <div class="row">';
+        html += '    <button type="button" class="' + (isLiked ? "btn-primary" : "btn-soft") + ' btn-sm like-btn" data-id="' + p.id + '">';
+        html += (isLiked ? "♥ 좋아요 " : "♡ 좋아요 ") + likes.length;
+        html += '    </button>';
+        html += '  </div>';
+
+        html += '  <div class="comments">';
+        pComments.forEach(function (c) {
+          html += '    <div class="comment-item">';
+          html += '      <div class="comment-author">' + escapeHtml(c.author_email) + ' · ' + escapeHtml(formatDate(c.created_at)) + '</div>';
+          html += '      <div>' + escapeHtml(c.content) + '</div>';
+          html += '    </div>';
+        });
+        html += '    <form class="comment-form" data-post-id="' + p.id + '">';
+        html += '      <input type="text" class="comment-input" placeholder="댓글 남기기..." required />';
+        html += '      <button type="submit" class="btn-soft btn-sm">등록</button>';
+        html += '    </form>';
+        html += '  </div>';
+        html += '</div>';
+      }
+
+      $("feedList").innerHTML = html;
+    }
+
+    $("loginForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      $("loginBtn").disabled = true;
+      $("authMsg").textContent = "로그인 중...";
+      var email = $("emailInput").value.trim();
+      var password = $("passwordInput").value;
+      var res = await sb.auth.signInWithPassword({ email: email, password: password });
+      $("loginBtn").disabled = false;
+      if (res.error) {
+        $("authMsg").textContent = "로그인 실패: " + res.error.message;
+        return;
+      }
+      $("authMsg").textContent = "";
+      $("passwordInput").value = "";
+      await refreshSession();
+    });
+
+    $("logoutBtn").addEventListener("click", async function () {
+      await sb.auth.signOut();
+      signedUrlCache = {};
+      await refreshSession();
+    });
+
+    $("postForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (!currentUser) return;
+      var content = $("postContent").value.trim();
+      var file = $("photoInput").files[0];
+      if (!content && !file) {
+        $("postMsg").textContent = "글이나 사진 중 하나는 넣어주세요.";
+        return;
+      }
+
+      $("postBtn").disabled = true;
+      $("postMsg").textContent = "저장 중...";
+
+      var imagePath = null;
+      if (file) {
+        var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        imagePath = currentUser.id + "/" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + "." + (ext || "jpg");
+        var upRes = await sb.storage.from("photos").upload(imagePath, file, { upsert: false });
+        if (upRes.error) {
+          $("postBtn").disabled = false;
+          $("postMsg").textContent = "사진 업로드 실패: " + upRes.error.message;
+          return;
+        }
+      }
+
+      var insRes = await sb.from("posts").insert({
+        author_email: currentUser.email,
+        content: content,
+        image_path: imagePath,
+        liked_by: []
+      });
+
+      $("postBtn").disabled = false;
+      if (insRes.error) {
+        $("postMsg").textContent = "글 저장 실패: " + insRes.error.message;
+        return;
+      }
+
+      $("postContent").value = "";
+      $("photoInput").value = "";
+      $("postMsg").textContent = "등록 완료!";
+      await loadFeed();
+    });
+
+    $("feedList").addEventListener("click", async function (e) {
+      var likeBtn = e.target.closest(".like-btn");
+      if (likeBtn && currentUser) {
+        var postId = Number(likeBtn.getAttribute("data-id"));
+        var curRes = await sb.from("posts").select("liked_by").eq("id", postId).single();
+        if (!curRes.error && curRes.data) {
+          var arr = Array.isArray(curRes.data.liked_by) ? curRes.data.liked_by.slice() : [];
+          var idx = arr.indexOf(currentUser.email);
+          if (idx === -1) arr.push(currentUser.email);
+          else arr.splice(idx, 1);
+          await sb.from("posts").update({ liked_by: arr }).eq("id", postId);
+          await loadFeed();
+        }
+        return;
+      }
+
+      var delBtn = e.target.closest(".del-post-btn");
+      if (delBtn && currentUser) {
+        if (!confirm("이 글을 삭제할까요?")) return;
+        var id = Number(delBtn.getAttribute("data-id"));
+        var path = delBtn.getAttribute("data-path");
+        if (path) {
+          await sb.storage.from("photos").remove([path]);
+        }
+        await sb.from("posts").delete().eq("id", id);
+        await loadFeed();
+      }
+    });
+
+    $("feedList").addEventListener("submit", async function (e) {
+      var form = e.target.closest(".comment-form");
+      if (!form || !currentUser) return;
+      e.preventDefault();
+      var input = form.querySelector(".comment-input");
+      var text = input.value.trim();
+      if (!text) return;
+      var postId = Number(form.getAttribute("data-post-id"));
+      var res = await sb.from("comments").insert({
+        post_id: postId,
+        author_email: currentUser.email,
+        content: text
+      });
+      if (!res.error) {
+        input.value = "";
+        await loadFeed();
+      }
+    });
+
+    refreshSession();
+  </script>
+</body>
+</html>
