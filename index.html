@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>우리만의 공간 · Our Space</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -112,7 +114,7 @@
     <!-- 로그인 카드 -->
     <div id="authCard" class="card">
       <h2 style="margin:0 0 6px; font-size:1.05rem;">로그인</h2>
-      <div class="sub" style="margin-bottom:12px;">허용된 두 계정만 입장할 수 있습니다.</div>
+      <div class="sub" style="margin-bottom:12px;">허용된 두 계정만 입장할 수 있습니다. (한 번 로그인하면 자동 유지)</div>
       <form id="loginForm" class="stack">
         <input type="email" id="emailInput" placeholder="이메일 주소" required autocomplete="email" />
         <input type="password" id="passwordInput" placeholder="비밀번호" required autocomplete="current-password" />
@@ -147,9 +149,18 @@
       "gayeon0214@naver.com": "욤꿀"
     };
 
-    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        storage: window.localStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false
+      }
+    });
+
     var currentUser = null;
     var signedUrlCache = {};
+    var isRendering = false;
 
     function $(id) { return document.getElementById(id); }
 
@@ -184,24 +195,46 @@
       return res.data.signedUrl;
     }
 
-    async function refreshSession() {
-      var res = await sb.auth.getSession();
-      currentUser = (res.data && res.data.session && res.data.session.user) || null;
-
-      if (currentUser) {
-        $("authCard").classList.add("hidden");
-        $("appArea").classList.remove("hidden");
-        $("logoutBtn").classList.remove("hidden");
-        $("userInfo").textContent = getDisplayName(currentUser.email) + " 님 접속 중";
-        await loadFeed();
-      } else {
-        $("authCard").classList.remove("hidden");
-        $("appArea").classList.add("hidden");
-        $("logoutBtn").classList.add("hidden");
-        $("userInfo").textContent = "둘만의 비공개 공간";
-        $("feedList").innerHTML = "";
+    async function applyUserSession(user) {
+      if (isRendering) return;
+      isRendering = true;
+      try {
+        currentUser = user || null;
+        if (currentUser) {
+          $("authCard").classList.add("hidden");
+          $("appArea").classList.remove("hidden");
+          $("logoutBtn").classList.remove("hidden");
+          $("userInfo").textContent = getDisplayName(currentUser.email) + " 님 접속 중";
+          await loadFeed();
+        } else {
+          $("authCard").classList.remove("hidden");
+          $("appArea").classList.add("hidden");
+          $("logoutBtn").classList.add("hidden");
+          $("userInfo").textContent = "둘만의 비공개 공간";
+          $("feedList").innerHTML = "";
+        }
+      } finally {
+        isRendering = false;
       }
     }
+
+    async function refreshSession() {
+      var res = await sb.auth.getSession();
+      var sessionUser = (res.data && res.data.session && res.data.session.user) || null;
+      await applyUserSession(sessionUser);
+    }
+
+    sb.auth.onAuthStateChange(async function (event, session) {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+        var nextUser = (session && session.user) || null;
+        if (nextUser && (!currentUser || currentUser.id !== nextUser.id)) {
+          await applyUserSession(nextUser);
+        }
+      } else if (event === "SIGNED_OUT") {
+        signedUrlCache = {};
+        await applyUserSession(null);
+      }
+    });
 
     async function loadFeed() {
       $("postMsg").textContent = "불러오는 중...";
@@ -288,13 +321,13 @@
       }
       $("authMsg").textContent = "";
       $("passwordInput").value = "";
-      await refreshSession();
+      await applyUserSession(res.data && res.data.user ? res.data.user : null);
     });
 
     $("logoutBtn").addEventListener("click", async function () {
       await sb.auth.signOut();
       signedUrlCache = {};
-      await refreshSession();
+      await applyUserSession(null);
     });
 
     $("postForm").addEventListener("submit", async function (e) {
