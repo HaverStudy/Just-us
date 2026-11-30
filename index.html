@@ -139,17 +139,23 @@
   </div>
 
   <script>
-    // =========================================================
-    // 여기 두 줄만 본인 Supabase 값으로 수정하세요!
-    // =========================================================
     var SUPABASE_URL = "https://lowioambysfdhxcxndli.supabase.co";
     var SUPABASE_KEY = "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r";
+
+    var NICKNAMES = {
+      "akw2002@naver.com": "귱",
+      "gayeon0214@naver.com": "욤꿀"
+    };
 
     var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var currentUser = null;
     var signedUrlCache = {};
 
     function $(id) { return document.getElementById(id); }
+
+    function getDisplayName(email) {
+      return NICKNAMES[email] || email;
+    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -186,7 +192,7 @@
         $("authCard").classList.add("hidden");
         $("appArea").classList.remove("hidden");
         $("logoutBtn").classList.remove("hidden");
-        $("userInfo").textContent = currentUser.email + " 님 접속 중";
+        $("userInfo").textContent = getDisplayName(currentUser.email) + " 님 접속 중";
         await loadFeed();
       } else {
         $("authCard").classList.remove("hidden");
@@ -233,7 +239,7 @@
 
         html += '<div class="card" data-post-id="' + p.id + '">';
         html += '  <div class="between">';
-        html += '    <span class="post-meta"><strong>' + escapeHtml(p.author_email) + '</strong> · ' + escapeHtml(formatDate(p.created_at)) + '</span>';
+        html += '    <span class="post-meta"><strong>' + escapeHtml(getDisplayName(p.author_email)) + '</strong> · ' + escapeHtml(formatDate(p.created_at)) + '</span>';
         if (isMine) {
           html += '    <button type="button" class="btn-light btn-sm del-post-btn" data-id="' + p.id + '" data-path="' + escapeHtml(p.image_path || "") + '">삭제</button>';
         }
@@ -253,7 +259,7 @@
         html += '  <div class="comments">';
         pComments.forEach(function (c) {
           html += '    <div class="comment-item">';
-          html += '      <div class="comment-author">' + escapeHtml(c.author_email) + ' · ' + escapeHtml(formatDate(c.created_at)) + '</div>';
+          html += '      <div class="comment-author">' + escapeHtml(getDisplayName(c.author_email)) + ' · ' + escapeHtml(formatDate(c.created_at)) + '</div>';
           html += '      <div>' + escapeHtml(c.content) + '</div>';
           html += '    </div>';
         });
