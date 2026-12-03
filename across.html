@@ -18,6 +18,7 @@
       --accent-soft: #ffe4e6;
       --border: #f3e8ec;
       --comment-bg: #fdf2f4;
+      --reply-bg: #fff6f8;
       --comment-author: #9f1239;
     }
 
@@ -180,10 +181,10 @@
       vertical-align: middle;
     }
 
-    /* === 7. 피드 / 댓글 === */
+    /* === 7. 피드 / 댓글 / 대댓글 === */
     .author-wrap { display: inline-flex; align-items: center; gap: 7px; }
     .post-meta { font-size: 0.8rem; color: var(--muted); }
-    .post-content { white-space: pre-wrap; margin: 10px 0; font-size: 0.98rem; }
+    .post-content { white-space: pre-wrap; word-break: break-word; margin: 10px 0; font-size: 0.98rem; }
     .post-img {
       width: 100%;
       max-height: 460px;
@@ -197,12 +198,19 @@
       padding-top: 10px;
       border-top: 1px solid var(--border);
     }
+    .comment-thread { margin-bottom: 8px; }
     .comment-item {
       background: var(--comment-bg);
       border-radius: 10px;
       padding: 8px 11px;
-      margin-bottom: 7px;
       font-size: 0.9rem;
+    }
+    .comment-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
     }
     .comment-author {
       display: flex;
@@ -211,7 +219,55 @@
       font-weight: 700;
       font-size: 0.78rem;
       color: var(--comment-author);
-      margin-bottom: 3px;
+    }
+    .comment-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .comment-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .comment-action-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 6px;
+    }
+    .comment-action-btn:hover {
+      background: rgba(225, 29, 72, 0.08);
+      color: var(--accent);
+    }
+    .reply-list {
+      margin: 6px 0 0 18px;
+      padding-left: 10px;
+      border-left: 2px solid var(--accent-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .reply-list:empty { display: none; }
+    .comment-item.is-reply {
+      background: var(--reply-bg);
+      border: 1px solid var(--border);
+      font-size: 0.87rem;
+    }
+    .reply-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-soft);
+      color: var(--comment-author);
+      border-radius: 9px;
+      padding: 6px 10px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
     }
     .comment-form { display: flex; gap: 6px; margin-top: 8px; }
     .comment-form input { padding: 8px 11px; font-size: 16px; }
@@ -417,7 +473,8 @@
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
       },
 
       formatDate(iso) {
@@ -636,17 +693,239 @@
         return sb.from("likes").delete().eq("post_id", postId).eq("user_id", userId);
       },
 
-      createComment({ post_id, author_id, content }) {
+      createComment({ post_id, author_id, content, parent_id = null }) {
         return sb
           .from("comments")
-          .insert({ post_id, author_id, content })
+          .insert({ post_id, author_id, content, parent_id })
           .select()
           .single();
+      },
+
+      deleteComment(commentId) {
+        return sb.from("comments").delete().eq("id", commentId);
       }
     };
 
     // =========================================================================
-    // 5. UI : 화면 렌더링 전담
+    // 5. COMMENTS : 댓글 · 대댓글 트리 렌더링 및 인터랙션 전담
+    // =========================================================================
+    const COMMENTS = {
+      groupByParent(comments) {
+        const roots = [];
+        const rootIds = new Set();
+        const repliesByParent = {};
+
+        comments.forEach((c) => {
+          if (!c.parent_id) {
+            roots.push(c);
+            rootIds.add(c.id);
+          }
+        });
+
+        comments.forEach((c) => {
+          if (!c.parent_id) return;
+          if (rootIds.has(c.parent_id)) {
+            if (!repliesByParent[c.parent_id]) repliesByParent[c.parent_id] = [];
+            repliesByParent[c.parent_id].push(c);
+          } else {
+            roots.push(c); // 예외적인 고아 데이터 보호
+          }
+        });
+
+        return { roots, repliesByParent };
+      },
+
+      renderItem(comment, rootId, isReply = false) {
+        const { escapeHtml, formatDate } = UTILS;
+        const name = STATE.getDisplayName(comment.author_id);
+        const isMine = Boolean(STATE.currentUser && comment.author_id === STATE.currentUser.id);
+        const delBtn = isMine
+          ? `<button type="button" class="comment-action-btn del-comment-btn" data-id="${comment.id}" data-is-reply="${isReply ? "1" : "0"}">삭제</button>`
+          : "";
+
+        return `
+          <div class="comment-item${isReply ? " is-reply" : ""}" data-comment-id="${comment.id}">
+            <div class="comment-head">
+              <div class="comment-author">
+                ${UI.renderAvatarHtml(comment.author_id, "avatar-sm")}
+                <span>${escapeHtml(name)} · ${escapeHtml(formatDate(comment.created_at))}</span>
+              </div>
+              <div class="comment-actions">
+                <button type="button" class="comment-action-btn reply-btn" data-root-id="${rootId}" data-author="${escapeHtml(name)}">답글</button>
+                ${delBtn}
+              </div>
+            </div>
+            <div class="comment-body">${escapeHtml(comment.content)}</div>
+          </div>
+        `;
+      },
+
+      renderThread(root, replies = []) {
+        const repliesHtml = replies.map((r) => this.renderItem(r, root.id, true)).join("");
+        return `
+          <div class="comment-thread" data-thread-id="${root.id}">
+            ${this.renderItem(root, root.id, false)}
+            <div class="reply-list">${repliesHtml}</div>
+          </div>
+        `;
+      },
+
+      renderSection(postId, comments) {
+        const { roots, repliesByParent } = this.groupByParent(comments);
+        const threadsHtml = roots
+          .map((root) => this.renderThread(root, repliesByParent[root.id] || []))
+          .join("");
+
+        return `
+          <div class="comments">
+            <div class="comment-list">${threadsHtml}</div>
+            <div class="reply-banner hidden">
+              <span class="reply-target-text"></span>
+              <button type="button" class="comment-action-btn reply-cancel-btn">취소</button>
+            </div>
+            <form class="comment-form" data-post-id="${postId}" data-parent-id="">
+              <input type="text" class="comment-input" placeholder="댓글 남기기..." required />
+              <button type="submit" class="btn-soft btn-sm">등록</button>
+            </form>
+          </div>
+        `;
+      },
+
+      setReplyTarget(commentsBox, rootId, authorName) {
+        const form = commentsBox.querySelector(".comment-form");
+        const banner = commentsBox.querySelector(".reply-banner");
+        const targetText = commentsBox.querySelector(".reply-target-text");
+        const input = commentsBox.querySelector(".comment-input");
+        if (!form || !banner || !input) return;
+
+        form.setAttribute("data-parent-id", String(rootId));
+        targetText.textContent = `↳ ${authorName} 님에게 답글 작성 중`;
+        banner.classList.remove("hidden");
+        input.placeholder = `${authorName} 님에게 답글 남기기...`;
+        input.focus();
+      },
+
+      clearReplyTarget(commentsBox) {
+        const form = commentsBox?.querySelector(".comment-form");
+        const banner = commentsBox?.querySelector(".reply-banner");
+        const input = commentsBox?.querySelector(".comment-input");
+        if (!form || !banner || !input) return;
+
+        form.setAttribute("data-parent-id", "");
+        banner.classList.add("hidden");
+        input.placeholder = "댓글 남기기...";
+      },
+
+      async handleClick(e) {
+        const { showToast } = UTILS;
+
+        const replyBtn = e.target.closest(".reply-btn");
+        if (replyBtn && STATE.currentUser) {
+          const commentsBox = replyBtn.closest(".comments");
+          const rootId = replyBtn.getAttribute("data-root-id");
+          const author = replyBtn.getAttribute("data-author") || "멤버";
+          if (commentsBox && rootId) {
+            this.setReplyTarget(commentsBox, rootId, author);
+          }
+          return true;
+        }
+
+        const cancelBtn = e.target.closest(".reply-cancel-btn");
+        if (cancelBtn) {
+          this.clearReplyTarget(cancelBtn.closest(".comments"));
+          return true;
+        }
+
+        const delBtn = e.target.closest(".del-comment-btn");
+        if (delBtn && STATE.currentUser) {
+          const commentId = Number(delBtn.getAttribute("data-id"));
+          const isReply = delBtn.getAttribute("data-is-reply") === "1";
+          const thread = delBtn.closest(".comment-thread");
+          const hasReplies = !isReply && thread?.querySelector(".reply-list")?.children.length > 0;
+          const confirmMsg = isReply
+            ? "이 답글을 삭제할까요?"
+            : hasReplies
+              ? "이 댓글과 달린 답글을 모두 삭제할까요?"
+              : "이 댓글을 삭제할까요?";
+
+          if (!confirm(confirmMsg)) return true;
+
+          delBtn.disabled = true;
+          const res = await API.deleteComment(commentId);
+          if (res.error) {
+            delBtn.disabled = false;
+            showToast("댓글 삭제에 실패했습니다.", true);
+            return true;
+          }
+
+          const commentsBox = delBtn.closest(".comments");
+          if (isReply) {
+            delBtn.closest(".comment-item")?.remove();
+          } else {
+            const activeParent = commentsBox?.querySelector(".comment-form")?.getAttribute("data-parent-id");
+            if (activeParent && Number(activeParent) === commentId) {
+              this.clearReplyTarget(commentsBox);
+            }
+            thread?.remove();
+          }
+          showToast(isReply ? "답글을 삭제했습니다." : "댓글을 삭제했습니다.");
+          return true;
+        }
+
+        return false;
+      },
+
+      async handleSubmit(e) {
+        const form = e.target.closest(".comment-form");
+        if (!form || !STATE.currentUser) return;
+
+        e.preventDefault();
+        const { showToast } = UTILS;
+        const input = form.querySelector(".comment-input");
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const postId = Number(form.getAttribute("data-post-id"));
+        const rawParentId = form.getAttribute("data-parent-id");
+        const parentId = rawParentId ? Number(rawParentId) : null;
+
+        if (submitBtn) submitBtn.disabled = true;
+
+        const res = await API.createComment({
+          post_id: postId,
+          author_id: STATE.currentUser.id,
+          content: text,
+          parent_id: parentId
+        });
+
+        if (submitBtn) submitBtn.disabled = false;
+
+        if (res.error || !res.data) {
+          showToast(parentId ? "답글 등록에 실패했습니다." : "댓글 등록에 실패했습니다.", true);
+          return;
+        }
+
+        input.value = "";
+        const commentsBox = form.closest(".comments");
+        const created = res.data;
+
+        if (created.parent_id) {
+          const replyList = commentsBox?.querySelector(`.comment-thread[data-thread-id="${created.parent_id}"] .reply-list`);
+          if (replyList) {
+            replyList.insertAdjacentHTML("beforeend", this.renderItem(created, created.parent_id, true));
+          } else {
+            commentsBox?.querySelector(".comment-list")?.insertAdjacentHTML("beforeend", this.renderThread(created, []));
+          }
+          this.clearReplyTarget(commentsBox);
+        } else {
+          commentsBox?.querySelector(".comment-list")?.insertAdjacentHTML("beforeend", this.renderThread(created, []));
+        }
+      }
+    };
+
+    // =========================================================================
+    // 6. UI : 화면 렌더링 전담
     // =========================================================================
     const UI = {
       renderAvatarHtml(userId, sizeClass = "avatar-md") {
@@ -741,19 +1020,6 @@
         return '<div class="card empty-state" style="text-align:center; color:#6b7280;">아직 올라온 글이 없어요. 첫 기록을 남겨보세요!</div>';
       },
 
-      renderCommentItem(c) {
-        const { escapeHtml, formatDate } = UTILS;
-        return `
-          <div class="comment-item" data-comment-id="${c.id}">
-            <div class="comment-author">
-              ${this.renderAvatarHtml(c.author_id, "avatar-sm")}
-              <span>${escapeHtml(STATE.getDisplayName(c.author_id))} · ${escapeHtml(formatDate(c.created_at))}</span>
-            </div>
-            <div>${escapeHtml(c.content)}</div>
-          </div>
-        `;
-      },
-
       updateLikeButton(btn, isLiked, count) {
         btn.classList.toggle("btn-primary", isLiked);
         btn.classList.toggle("btn-soft", !isLiked);
@@ -780,8 +1046,6 @@
           ? `<img src="${escapeHtml(imgUrl)}" alt="첨부 사진" class="post-img" loading="lazy" />`
           : "";
 
-        const commentsHtml = comments.map((c) => this.renderCommentItem(c)).join("");
-
         return `
           <div class="card" data-post-id="${post.id}">
             <div class="between">
@@ -798,13 +1062,7 @@
                 ${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${likeCount}
               </button>
             </div>
-            <div class="comments">
-              <div class="comment-list">${commentsHtml}</div>
-              <form class="comment-form" data-post-id="${post.id}">
-                <input type="text" class="comment-input" placeholder="댓글 남기기..." required />
-                <button type="submit" class="btn-soft btn-sm">등록</button>
-              </form>
-            </div>
+            ${COMMENTS.renderSection(post.id, comments)}
           </div>
         `;
       },
@@ -886,7 +1144,7 @@
     };
 
     // =========================================================================
-    // 6. AUTH : 데드락 없는 단일 세션 흐름
+    // 7. AUTH : 데드락 없는 단일 세션 흐름
     // =========================================================================
     const AUTH = {
       handleSessionChange(user) {
@@ -917,7 +1175,7 @@
     };
 
     // =========================================================================
-    // 7. APP : 이벤트 바인딩 및 앱 시작
+    // 8. APP : 이벤트 바인딩 및 앱 시작
     // =========================================================================
     const APP = {
       bindEvents() {
@@ -1093,7 +1351,7 @@
           await UI.loadFeed(false);
         });
 
-        // 피드 내 클릭 (좋아요 / 삭제)
+        // 피드 내 클릭 (좋아요 / 글 삭제 / 댓글·대댓글 위임)
         $("feedList").addEventListener("click", async (e) => {
           const likeBtn = e.target.closest(".like-btn");
           if (likeBtn && STATE.currentUser) {
@@ -1146,42 +1404,14 @@
               $("feedList").innerHTML = UI.renderEmptyState();
             }
             showToast("글을 삭제했습니다.");
-          }
-        });
-
-        // 댓글 작성
-        $("feedList").addEventListener("submit", async (e) => {
-          const form = e.target.closest(".comment-form");
-          if (!form || !STATE.currentUser) return;
-
-          e.preventDefault();
-          const input = form.querySelector(".comment-input");
-          const submitBtn = form.querySelector('button[type="submit"]');
-          const text = input.value.trim();
-          if (!text) return;
-
-          const postId = Number(form.getAttribute("data-post-id"));
-          if (submitBtn) submitBtn.disabled = true;
-
-          const res = await API.createComment({
-            post_id: postId,
-            author_id: STATE.currentUser.id,
-            content: text
-          });
-
-          if (submitBtn) submitBtn.disabled = false;
-
-          if (res.error || !res.data) {
-            showToast("댓글 등록에 실패했습니다.", true);
             return;
           }
 
-          input.value = "";
-          const list = form.closest(".comments")?.querySelector(".comment-list");
-          if (list) {
-            list.insertAdjacentHTML("beforeend", UI.renderCommentItem(res.data));
-          }
+          await COMMENTS.handleClick(e);
         });
+
+        // 댓글 · 대댓글 등록 위임
+        $("feedList").addEventListener("submit", (e) => COMMENTS.handleSubmit(e));
       },
 
       init() {
