@@ -8,6 +8,7 @@
   <title>우리만의 공간 · Our Space</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    /* === 1. 디자인 토큰 === */
     :root {
       --bg: #fff8fa;
       --card: #ffffff;
@@ -16,26 +17,54 @@
       --accent: #e11d48;
       --accent-soft: #ffe4e6;
       --border: #f3e8ec;
+      --comment-bg: #fdf2f4;
+      --reply-bg: #fff6f8;
+      --comment-author: #9f1239;
+      --online: #16a34a;
+      --online-soft: #dcfce7;
+      --offline: #9ca3af;
+      --offline-soft: #f3f4f6;
     }
+
+    /* === 2. 기본 / 리셋 === */
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 16px 14px 64px;
+      padding: 0 14px 64px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
     }
+    body.modal-open { overflow: hidden; }
+
+    /* === 3. 레이아웃 / 상단 고정 === */
     .wrap { max-width: 640px; margin: 0 auto; }
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 248, 250, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 14px 0 10px;
+      margin-bottom: 6px;
+    }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
     }
     header h1 { margin: 0; font-size: 1.25rem; }
     .sub { font-size: 0.82rem; color: var(--muted); }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -44,10 +73,90 @@
       margin-bottom: 14px;
       box-shadow: 0 2px 8px rgba(225, 29, 72, 0.04);
     }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stack > * + * { margin-top: 10px; }
+    .hidden { display: none !important; }
+    .msg { font-size: 0.85rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+
+    /* === 4. 접속 상태 배지 === */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--offline-soft);
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .status-pill.is-online {
+      background: var(--online-soft);
+      color: #15803d;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--offline);
+      flex-shrink: 0;
+    }
+    .status-pill.is-online .status-dot {
+      background: var(--online);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+    }
+
+    /* === 5. 탭 바 === */
+    .tabs {
+      display: flex;
+      gap: 5px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      margin-top: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* === 6. 폼 / 버튼 (iOS 자동 확대 방지: 16px) === */
     input, textarea {
       width: 100%;
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 16px;
       border: 1px solid #e5e7eb;
       border-radius: 12px;
       padding: 11px 13px;
@@ -55,6 +164,13 @@
       color: var(--text);
     }
     textarea { min-height: 92px; resize: vertical; }
+    label.field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
     button {
       border: none;
       border-radius: 11px;
@@ -68,14 +184,297 @@
     .btn-soft { background: var(--accent-soft); color: var(--accent); }
     .btn-light { background: #f3f4f6; color: #374151; }
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 9px; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .stack > * + * { margin-top: 10px; }
-    .hidden { display: none !important; }
-    .msg { font-size: 0.85rem; color: var(--accent); margin-top: 8px; min-height: 20px; }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
 
+    /* === 7. 아바타 & 인스타형 프로필 / 게시물 그리드 === */
+    .avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .avatar-clickable {
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .avatar-clickable:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .avatar-sm { width: 22px; height: 22px; font-size: 0.72rem; }
+    .avatar-md { width: 32px; height: 32px; font-size: 0.85rem; }
+    .avatar-lg { width: 64px; height: 64px; font-size: 1.4rem; }
+    .avatar-xl { width: 78px; height: 78px; font-size: 1.8rem; }
+
+    .ig-profile {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .ig-profile-info { flex: 1; min-width: 0; }
+    .ig-profile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ig-profile-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .ig-profile-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .ig-stats {
+      display: flex;
+      gap: 16px;
+      margin-top: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .ig-stats strong { color: var(--text); font-weight: 700; }
+    .ig-bio {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ig-bio.is-empty { color: var(--muted); font-size: 0.84rem; }
+
+    .archive-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .archive-head h2 { margin: 0; font-size: 0.98rem; }
+    .archive-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .archive-tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      padding: 0;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f9fafb;
+      display: block;
+      width: 100%;
+    }
+    .archive-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.2s ease;
+    }
+    .archive-tile:hover img { transform: scale(1.03); }
+    .archive-tile.is-text {
+      background: linear-gradient(145deg, #fff5f7 0%, #ffe4e6 100%);
+      border: 1px solid var(--border);
+      padding: 10px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .archive-tile.is-text:hover {
+      transform: translateY(-1px);
+      border-color: #fda4af;
+    }
+    .text-tile-body {
+      font-size: 0.78rem;
+      line-height: 1.42;
+      font-weight: 500;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+    }
+    .text-tile-meta {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--comment-author);
+      opacity: 0.78;
+      margin-top: 4px;
+    }
+    .archive-multi-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(17, 24, 39, 0.72);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      line-height: 1.3;
+    }
+    .archive-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 28px 12px;
+    }
+
+    /* === 8. 다중 사진 업로드 미리보기 & 캐러셀 === */
+    .preview-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0 4px;
+    }
+    .preview-strip:empty { display: none; }
+    .preview-thumb {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 10px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+    }
+    .preview-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .preview-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(17, 24, 39, 0.75);
+      color: #fff;
+      font-size: 0.72rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .carousel {
+      position: relative;
+      margin: 8px 0 10px;
+    }
+    .carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      border-radius: 12px;
+      background: #f9fafb;
+      scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+    .carousel-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      scroll-snap-align: start;
+    }
+    .carousel-slide img {
+      width: 100%;
+      max-height: 460px;
+      object-fit: cover;
+      display: block;
+      background: #f9fafb;
+    }
+    .carousel-count {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(17, 24, 39, 0.72);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .carousel-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--text);
+      font-size: 1rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .carousel-nav.prev { left: 8px; }
+    .carousel-nav.next { right: 8px; }
+    .carousel-dots {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .carousel-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #e5e7eb;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .carousel-dot.active {
+      background: var(--accent);
+      transform: scale(1.2);
+    }
+
+    /* === 9. 피드 / 댓글 / 대댓글 === */
+    .author-wrap { display: inline-flex; align-items: center; gap: 7px; }
     .post-meta { font-size: 0.8rem; color: var(--muted); }
-    .post-content { white-space: pre-wrap; margin: 10px 0; font-size: 0.98rem; }
+    .post-content { white-space: pre-wrap; word-break: break-word; margin: 10px 0; font-size: 0.98rem; }
     .post-img {
       width: 100%;
       max-height: 460px;
@@ -83,36 +482,347 @@
       border-radius: 12px;
       margin: 8px 0 10px;
       background: #f9fafb;
+      display: block;
     }
     .comments {
       margin-top: 12px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
     }
+    .comment-thread { margin-bottom: 8px; }
     .comment-item {
-      background: #fdf2f4;
+      background: var(--comment-bg);
       border-radius: 10px;
       padding: 8px 11px;
-      margin-bottom: 7px;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
     }
-    .comment-author { font-weight: 700; font-size: 0.78rem; color: #9f1239; }
+    .comment-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+    .comment-author {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      color: var(--comment-author);
+    }
+    .comment-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .comment-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .comment-action-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 6px;
+    }
+    .comment-action-btn:hover {
+      background: rgba(225, 29, 72, 0.08);
+      color: var(--accent);
+    }
+    .reply-list {
+      margin: 6px 0 0 18px;
+      padding-left: 10px;
+      border-left: 2px solid var(--accent-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .reply-list:empty { display: none; }
+    .comment-item.is-reply {
+      background: var(--reply-bg);
+      border: 1px solid var(--border);
+      font-size: 0.87rem;
+    }
+    .reply-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-soft);
+      color: var(--comment-author);
+      border-radius: 9px;
+      padding: 6px 10px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
     .comment-form { display: flex; gap: 6px; margin-top: 8px; }
-    .comment-form input { padding: 8px 11px; font-size: 0.88rem; }
+    .comment-form input { padding: 8px 11px; font-size: 16px; }
+
+    /* === 10. Love Whisper (실시간 1:1 DM) === */
+    .dm-card {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 165px);
+      height: calc(100dvh - 165px);
+      min-height: 400px;
+      max-height: 680px;
+    }
+    .dm-header {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .dm-partner-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dm-partner-name {
+      font-weight: 700;
+      font-size: 0.96rem;
+      line-height: 1.25;
+    }
+    .dm-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dm-load-older {
+      align-self: center;
+      margin-bottom: 4px;
+    }
+    .dm-day-divider {
+      align-self: center;
+      background: rgba(225, 29, 72, 0.08);
+      color: var(--comment-author);
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin: 6px 0 2px;
+    }
+    .dm-empty {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 24px 12px;
+    }
+    .dm-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      max-width: 100%;
+    }
+    .dm-row.is-mine {
+      justify-content: flex-end;
+    }
+    .dm-bubble-col {
+      display: flex;
+      flex-direction: column;
+      max-width: 76%;
+    }
+    .dm-row.is-mine .dm-bubble-col {
+      align-items: flex-end;
+    }
+    .dm-bubble {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px 16px 16px 5px;
+      padding: 9px 12px;
+      font-size: 0.93rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+    .dm-row.is-mine .dm-bubble {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      border-radius: 16px 16px 5px 16px;
+    }
+    .dm-bubble-img {
+      display: block;
+      max-width: 220px;
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .dm-bubble-img:last-child { margin-bottom: 0; }
+    .dm-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      font-size: 0.69rem;
+      color: var(--muted);
+      flex-shrink: 0;
+      line-height: 1.2;
+    }
+    .dm-row.is-mine .dm-meta {
+      align-items: flex-end;
+    }
+    .dm-unread-num {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+    .dm-del-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 1px 4px;
+      font-size: 0.68rem;
+      border-radius: 4px;
+      opacity: 0.72;
+    }
+    .dm-del-btn:hover {
+      opacity: 1;
+      color: var(--accent);
+      background: rgba(225, 29, 72, 0.08);
+    }
+    .dm-composer {
+      border-top: 1px solid var(--border);
+      background: #fff;
+      padding: 10px 12px;
+    }
+    .dm-preview-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dm-form {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .dm-input {
+      flex: 1;
+      min-height: 42px;
+      max-height: 110px;
+      resize: none;
+      padding: 9px 12px;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    /* === 11. 모달 (프로필 수정 & 게시물 상세) === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(17, 24, 39, 0.56);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 12px;
+    }
+    .modal-dialog {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 { margin: 0; font-size: 1.02rem; }
+    .modal-dialog .card {
+      border: none;
+      box-shadow: none;
+      padding: 0;
+      margin-bottom: 0;
+    }
+
+    /* === 12. 토스트 알림 === */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(31, 41, 55, 0.92);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 999;
+      max-width: 90vw;
+      text-align: center;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #toast.error { background: var(--accent); }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div>
-        <h1>💗 Our Space</h1>
-        <div id="userInfo" class="sub">둘만의 비공개 공간</div>
-      </div>
-      <button type="button" id="logoutBtn" class="btn-light btn-sm hidden">로그아웃</button>
-    </header>
+    <!-- 상단 고정 영역 (헤더 + 탭 바) -->
+    <div class="sticky-top">
+      <header>
+        <div>
+          <h1>💗 Our Space</h1>
+          <div class="header-meta">
+            <span id="userInfo" class="sub">둘만의 비공개 공간</span>
+            <span id="partnerStatus" class="status-pill hidden" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" id="refreshBtn" class="btn-soft btn-sm hidden">새로고침</button>
+          <button type="button" id="logoutBtn" class="btn-light btn-sm hidden">로그아웃</button>
+        </div>
+      </header>
 
-    <!-- 로그인 카드 -->
-    <div id="authCard" class="card">
+      <nav id="mainTabs" class="tabs hidden" aria-label="메인 메뉴">
+        <button type="button" class="tab-btn active" data-tab="feed">피드</button>
+        <button type="button" class="tab-btn" data-tab="dm">
+          <span>Love Whisper</span>
+          <span id="dmUnreadBadge" class="tab-badge hidden">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="profile">프로필</button>
+      </nav>
+    </div>
+
+    <!-- 로그인 영역 -->
+    <section id="authCard" class="card">
       <h2 style="margin:0 0 6px; font-size:1.05rem;">로그인</h2>
       <div class="sub" style="margin-bottom:12px;">허용된 두 계정만 입장할 수 있습니다. (한 번 로그인하면 자동 유지)</div>
       <form id="loginForm" class="stack">
@@ -121,308 +831,2384 @@
         <button type="submit" id="loginBtn" class="btn-primary">입장하기</button>
       </form>
       <div id="authMsg" class="msg"></div>
-    </div>
+    </section>
 
     <!-- 메인 앱 영역 -->
-    <div id="appArea" class="hidden">
-      <div class="card">
-        <form id="postForm" class="stack">
-          <textarea id="postContent" placeholder="오늘 있었던 일이나 하고 싶은 말을 남겨보세요..."></textarea>
-          <div class="between">
-            <input type="file" id="photoInput" accept="image/*" style="width:auto; max-width:260px; padding:7px;" />
-            <button type="submit" id="postBtn" class="btn-primary">게시하기</button>
-          </div>
-        </form>
-        <div id="postMsg" class="msg"></div>
-      </div>
+    <main id="appArea" class="hidden">
+      <!-- 피드 뷰 -->
+      <section id="feedView">
+        <div class="card">
+          <form id="postForm" class="stack">
+            <textarea id="postContent" placeholder="오늘 있었던 일이나 하고 싶은 말을 남겨보세요..."></textarea>
+            <div id="photoPreviewList" class="preview-strip"></div>
+            <div class="between">
+              <div class="row">
+                <input type="file" id="photoInput" accept="image/*" multiple class="hidden" />
+                <button type="button" id="addPhotoBtn" class="btn-light btn-sm">📷 사진 추가</button>
+                <span id="photoCountHint" class="sub"></span>
+              </div>
+              <button type="submit" id="postBtn" class="btn-primary">게시하기</button>
+            </div>
+          </form>
+          <div id="postMsg" class="msg"></div>
+        </div>
 
-      <div id="feedList"></div>
+        <div id="feedList"></div>
+      </section>
+
+      <!-- Love Whisper (실시간 1:1 DM 뷰) -->
+      <section id="dmView" class="hidden">
+        <div class="card dm-card">
+          <div id="dmHeader" class="dm-header"></div>
+          <div id="dmList" class="dm-messages"></div>
+          <div class="dm-composer">
+            <div id="dmPhotoPreview" class="dm-preview-bar hidden"></div>
+            <form id="dmForm" class="dm-form">
+              <input type="file" id="dmPhotoInput" accept="image/*" class="hidden" />
+              <button type="button" id="dmPhotoBtn" class="icon-btn" title="사진 보내기" aria-label="사진 보내기">📷</button>
+              <textarea id="dmInput" class="dm-input" rows="1" placeholder="속삭일 말을 적어보세요..."></textarea>
+              <button type="submit" id="dmSendBtn" class="btn-primary" style="flex-shrink:0;">전송</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 프로필 뷰 (인스타형 프로필 + 전체 게시물 그리드) -->
+      <section id="profileView" class="hidden">
+        <div id="profileHeaderCard" class="card"></div>
+
+        <div class="card">
+          <div class="archive-head">
+            <h2 id="profilePostTitle">내 게시물</h2>
+            <span id="profilePostCount" class="sub"></span>
+          </div>
+          <div id="profilePostGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 프로필 수정 모달 (톱니바퀴 버튼으로 열림) -->
+  <div id="profileEditModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="profileEditTitle">내 프로필 수정</h2>
+        <button type="button" id="closeProfileEditBtn" class="icon-btn" aria-label="닫기">✕</button>
+      </div>
+      <form id="profileForm" class="stack">
+        <div class="row" style="gap:14px;">
+          <div id="myAvatarPreview" class="avatar avatar-lg">?</div>
+          <div style="flex:1; min-width:180px;">
+            <label class="field-label" for="avatarInput">프로필 사진</label>
+            <input type="file" id="avatarInput" accept="image/*" style="padding:7px;" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="nicknameInput">닉네임</label>
+          <input type="text" id="nicknameInput" maxlength="20" placeholder="닉네임 입력" required />
+        </div>
+        <div>
+          <label class="field-label" for="bioInput">상태메시지</label>
+          <input type="text" id="bioInput" maxlength="80" placeholder="오늘 기분이나 한마디를 적어보세요" />
+        </div>
+        <div class="between">
+          <button type="button" id="removeAvatarBtn" class="btn-light btn-sm">사진 지우기</button>
+          <button type="submit" id="saveProfileBtn" class="btn-primary">프로필 저장</button>
+        </div>
+      </form>
+      <div id="profileMsg" class="msg"></div>
     </div>
   </div>
 
-  <script>
-    var SUPABASE_URL = "https://lowioambysfdhxcxndli.supabase.co";
-    var SUPABASE_KEY = "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r";
+  <!-- 게시물 상세 모달 -->
+  <div id="postDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="postDetailTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="postDetailTitle">게시물</h2>
+        <button type="button" id="closePostDetailBtn" class="icon-btn" aria-label="닫기">✕</button>
+      </div>
+      <div id="postDetailBody"></div>
+    </div>
+  </div>
 
-    var NICKNAMES = {
-      "akw2002@naver.com": "귱",
-      "gayeon0214@naver.com": "욤꿀"
+  <!-- 토스트 알림 -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIG : Supabase 설정 및 공용 상수
+    // =========================================================================
+    const CONFIG = {
+      SUPABASE_URL: "https://lowioambysfdhxcxndli.supabase.co",
+      SUPABASE_KEY: "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r",
+      PHOTO_BUCKET: "photos",
+      PRESENCE_CHANNEL: "our-space-presence",
+      DM_CHANNEL: "our-space-dm",
+      DM_PAGE_SIZE: 60,
+      LAST_SEEN_INTERVAL_MS: 60 * 1000,
+      SIGNED_URL_TTL: 3600,
+      SIGNED_URL_CHUNK: 50,
+      CACHE_MARGIN_MS: 5 * 60 * 1000,
+      IMAGE_MAX_WIDTH: 1400,
+      IMAGE_QUALITY: 0.82,
+      AVATAR_SIZE: 320,
+      MAX_PHOTOS_PER_POST: 10
     };
 
-    var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: {
-        storage: window.localStorage,
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: false
-      }
-    });
+    let sb = null;
 
-    var currentUser = null;
-    var signedUrlCache = {};
-    var isRendering = false;
+    // =========================================================================
+    // 2. STATE : 앱 전역 상태 관리 (피드 · DM · 프로필 · 모달 단일 진실 원천)
+    // =========================================================================
+    const STATE = {
+      currentUser: null,
+      activeTab: "feed",
+      viewingProfileId: null,
+      profiles: {},           // { [userId]: profile }
+      posts: [],              // 최신순 게시물 배열
+      commentsByPost: {},     // { [postId]: comment[] }
+      likesByPost: {},        // { [postId]: Set<userId> }
+      messages: [],           // 오래된 순 DM 메시지 배열
+      hasMoreMessages: false,
+      dmPendingPhoto: null,   // { file, previewUrl } | null
+      onlineUserIds: new Set(),
+      signedUrlCache: {},     // { [path]: { url, expiresAt } }
+      pendingFiles: [],       // [{ id, file, previewUrl }]
+      avatarPreviewUrl: "",
+      activeModalPostId: null,
+      feedRequestId: 0,
+      dmRequestId: 0,
+      toastTimer: null,
 
-    function $(id) { return document.getElementById(id); }
-
-    function getDisplayName(email) {
-      return NICKNAMES[email] || email;
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function formatDate(iso) {
-      try {
-        return new Date(iso).toLocaleString("ko-KR", {
-          month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+      setProfiles(list) {
+        const map = {};
+        (list || []).forEach((p) => {
+          map[p.id] = p;
         });
-      } catch (e) {
-        return iso;
-      }
-    }
+        this.profiles = map;
+      },
 
-    async function getPhotoUrl(path) {
-      if (!path) return "";
-      if (signedUrlCache[path]) return signedUrlCache[path];
-      var res = await sb.storage.from("photos").createSignedUrl(path, 3600);
-      if (res.error || !res.data) return "";
-      signedUrlCache[path] = res.data.signedUrl;
-      return res.data.signedUrl;
-    }
+      getProfile(userId) {
+        return this.profiles[userId] || null;
+      },
 
-    async function applyUserSession(user) {
-      if (isRendering) return;
-      isRendering = true;
-      try {
-        currentUser = user || null;
-        if (currentUser) {
-          $("authCard").classList.add("hidden");
-          $("appArea").classList.remove("hidden");
-          $("logoutBtn").classList.remove("hidden");
-          $("userInfo").textContent = getDisplayName(currentUser.email) + " 님 접속 중";
-          await loadFeed();
-        } else {
-          $("authCard").classList.remove("hidden");
-          $("appArea").classList.add("hidden");
-          $("logoutBtn").classList.add("hidden");
-          $("userInfo").textContent = "둘만의 비공개 공간";
-          $("feedList").innerHTML = "";
+      getActiveProfileId() {
+        return this.viewingProfileId || this.currentUser?.id || null;
+      },
+
+      getPartnerProfile() {
+        if (!this.currentUser) return null;
+        return Object.values(this.profiles).find((p) => p.id !== this.currentUser.id) || null;
+      },
+
+      getDisplayName(userId) {
+        return this.profiles[userId]?.nickname || "멤버";
+      },
+
+      getAvatarUrl(userId) {
+        const path = this.profiles[userId]?.avatar_path;
+        return path ? this.getCachedUrl(path) : "";
+      },
+
+      getPost(postId) {
+        return this.posts.find((p) => p.id === postId) || null;
+      },
+
+      getPostsByUser(userId) {
+        if (!userId) return [];
+        return this.posts.filter((p) => p.author_id === userId);
+      },
+
+      removePost(postId) {
+        this.posts = this.posts.filter((p) => p.id !== postId);
+        delete this.commentsByPost[postId];
+        delete this.likesByPost[postId];
+      },
+
+      getUnreadDmCount() {
+        if (!this.currentUser) return 0;
+        return this.messages.filter((m) => m.sender_id !== this.currentUser.id && !m.read_at).length;
+      },
+
+      isUserOnline(userId) {
+        return Boolean(userId && this.onlineUserIds.has(userId));
+      },
+
+      setOnlineUsers(idList) {
+        this.onlineUserIds = new Set(idList || []);
+      },
+
+      getCachedUrl(path) {
+        const entry = this.signedUrlCache[path];
+        if (!entry) return "";
+        if (Date.now() >= entry.expiresAt) {
+          delete this.signedUrlCache[path];
+          return "";
         }
-      } finally {
-        isRendering = false;
+        return entry.url;
+      },
+
+      setCachedUrl(path, url) {
+        this.signedUrlCache[path] = {
+          url,
+          expiresAt: Date.now() + CONFIG.SIGNED_URL_TTL * 1000 - CONFIG.CACHE_MARGIN_MS
+        };
+      },
+
+      clearCache() {
+        this.signedUrlCache = {};
+        this.profiles = {};
+        this.posts = [];
+        this.commentsByPost = {};
+        this.likesByPost = {};
+        this.messages = [];
+        this.hasMoreMessages = false;
+        this.onlineUserIds.clear();
+        this.viewingProfileId = null;
+        this.activeModalPostId = null;
       }
-    }
+    };
 
-    async function refreshSession() {
-      var res = await sb.auth.getSession();
-      var sessionUser = (res.data && res.data.session && res.data.session.user) || null;
-      await applyUserSession(sessionUser);
-    }
+    // =========================================================================
+    // 3. UTILS : 공통 헬퍼 함수
+    // =========================================================================
+    const UTILS = {
+      $(id) {
+        return document.getElementById(id);
+      },
 
-    sb.auth.onAuthStateChange(async function (event, session) {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
-        var nextUser = (session && session.user) || null;
-        if (nextUser && (!currentUser || currentUser.id !== nextUser.id)) {
-          await applyUserSession(nextUser);
+      escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      },
+
+      getPostImagePaths(post) {
+        if (!post) return [];
+        if (Array.isArray(post.image_paths) && post.image_paths.length > 0) {
+          return post.image_paths.filter(Boolean);
         }
-      } else if (event === "SIGNED_OUT") {
-        signedUrlCache = {};
-        await applyUserSession(null);
-      }
-    });
+        return post.image_path ? [post.image_path] : [];
+      },
 
-    async function loadFeed() {
-      $("postMsg").textContent = "불러오는 중...";
-      var postsRes = await sb.from("posts").select("*").order("created_at", { ascending: false });
-      if (postsRes.error) {
-        $("postMsg").textContent = "피드 불러오기 실패: " + postsRes.error.message;
-        return;
-      }
+      chunkArray(arr, size) {
+        const chunks = [];
+        for (let i = 0; i < arr.length; i += size) {
+          chunks.push(arr.slice(i, i + size));
+        }
+        return chunks;
+      },
 
-      var commentsRes = await sb.from("comments").select("*").order("created_at", { ascending: true });
-      var commentsByPost = {};
-      if (!commentsRes.error && commentsRes.data) {
-        commentsRes.data.forEach(function (c) {
-          if (!commentsByPost[c.post_id]) commentsByPost[c.post_id] = [];
-          commentsByPost[c.post_id].push(c);
+      formatDate(iso) {
+        try {
+          return new Date(iso).toLocaleString("ko-KR", {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (e) {
+          return iso;
+        }
+      },
+
+      formatShortDate(iso) {
+        try {
+          return new Date(iso).toLocaleDateString("ko-KR", {
+            month: "short",
+            day: "numeric"
+          });
+        } catch (e) {
+          return "";
+        }
+      },
+
+      formatTimeOnly(iso) {
+        try {
+          return new Date(iso).toLocaleTimeString("ko-KR", {
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (e) {
+          return "";
+        }
+      },
+
+      formatDateKey(iso) {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      },
+
+      formatDayLabel(iso) {
+        try {
+          return new Date(iso).toLocaleDateString("ko-KR", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            weekday: "short"
+          });
+        } catch (e) {
+          return "";
+        }
+      },
+
+      formatRelativeTime(iso) {
+        if (!iso) return "접속 기록 없음";
+        const ts = new Date(iso).getTime();
+        if (Number.isNaN(ts)) return "";
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return "방금 전 접속";
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}분 전 접속`;
+        const diffHour = Math.floor(diffMin / 60);
+        if (diffHour < 24) return `${diffHour}시간 전 접속`;
+        const diffDay = Math.floor(diffHour / 24);
+        if (diffDay < 7) return `${diffDay}일 전 접속`;
+        return `${this.formatDate(iso)} 접속`;
+      },
+
+      showToast(message, isError = false) {
+        const el = this.$("toast");
+        if (!el) return;
+        el.textContent = message;
+        el.classList.toggle("error", isError);
+        el.classList.add("show");
+        clearTimeout(STATE.toastTimer);
+        STATE.toastTimer = setTimeout(() => {
+          el.classList.remove("show");
+        }, 2600);
+      },
+
+      syncBodyModalLock() {
+        const hasOpenModal = Boolean(document.querySelector(".modal-backdrop:not(.hidden)"));
+        document.body.classList.toggle("modal-open", hasOpenModal);
+      },
+
+      resizeImage(file, maxWidth = CONFIG.IMAGE_MAX_WIDTH, quality = CONFIG.IMAGE_QUALITY) {
+        return new Promise((resolve) => {
+          if (!file || !file.type.startsWith("image/") || file.type === "image/gif") {
+            resolve(file);
+            return;
+          }
+          const img = new Image();
+          const objectUrl = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            let { width, height } = img;
+            if (width <= maxWidth && file.size < 800 * 1024) {
+              resolve(file);
+              return;
+            }
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(file);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  resolve(file);
+                  return;
+                }
+                resolve(new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }));
+              },
+              "image/jpeg",
+              quality
+            );
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+          };
+          img.src = objectUrl;
+        });
+      },
+
+      resizeAvatar(file, size = CONFIG.AVATAR_SIZE, quality = 0.85) {
+        return new Promise((resolve) => {
+          if (!file || !file.type.startsWith("image/")) {
+            resolve(file);
+            return;
+          }
+          const img = new Image();
+          const objectUrl = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            const canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(file);
+              return;
+            }
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  resolve(file);
+                  return;
+                }
+                resolve(new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+              },
+              "image/jpeg",
+              quality
+            );
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(file);
+          };
+          img.src = objectUrl;
         });
       }
+    };
 
-      var posts = postsRes.data || [];
-      $("postMsg").textContent = "";
+    // =========================================================================
+    // 4. API : Supabase DB / Storage / Auth 호출 전담
+    // =========================================================================
+    const API = {
+      signIn(email, password) {
+        return sb.auth.signInWithPassword({ email, password });
+      },
+      signOut() {
+        return sb.auth.signOut();
+      },
 
-      if (!posts.length) {
-        $("feedList").innerHTML = '<div class="card" style="text-align:center; color:#6b7280;">아직 올라온 글이 없어요. 첫 기록을 남겨보세요!</div>';
-        return;
-      }
+      fetchProfiles() {
+        return sb.from("profiles").select("*");
+      },
+      updateProfile(userId, patch) {
+        return sb
+          .from("profiles")
+          .update({ ...patch, updated_at: new Date().toISOString() })
+          .eq("id", userId)
+          .select()
+          .single();
+      },
+      touchLastSeen(userId) {
+        return sb
+          .from("profiles")
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq("id", userId);
+      },
 
-      var html = "";
-      for (var i = 0; i < posts.length; i++) {
-        var p = posts[i];
-        var imgUrl = p.image_path ? await getPhotoUrl(p.image_path) : "";
-        var likes = Array.isArray(p.liked_by) ? p.liked_by : [];
-        var isLiked = currentUser && likes.indexOf(currentUser.email) !== -1;
-        var pComments = commentsByPost[p.id] || [];
-        var isMine = currentUser && p.author_email === currentUser.email;
+      fetchPosts() {
+        return sb.from("posts").select("*").order("created_at", { ascending: false });
+      },
+      fetchComments() {
+        return sb.from("comments").select("*").order("created_at", { ascending: true });
+      },
+      fetchLikes() {
+        return sb.from("likes").select("post_id, user_id");
+      },
 
-        html += '<div class="card" data-post-id="' + p.id + '">';
-        html += '  <div class="between">';
-        html += '    <span class="post-meta"><strong>' + escapeHtml(getDisplayName(p.author_email)) + '</strong> · ' + escapeHtml(formatDate(p.created_at)) + '</span>';
-        if (isMine) {
-          html += '    <button type="button" class="btn-light btn-sm del-post-btn" data-id="' + p.id + '" data-path="' + escapeHtml(p.image_path || "") + '">삭제</button>';
+      fetchMessages(limit = CONFIG.DM_PAGE_SIZE, beforeIso = null) {
+        let q = sb
+          .from("messages")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(limit);
+        if (beforeIso) q = q.lt("created_at", beforeIso);
+        return q;
+      },
+      sendMessage({ sender_id, content, image_path = null }) {
+        return sb
+          .from("messages")
+          .insert({ sender_id, content, image_path })
+          .select()
+          .single();
+      },
+      markMessagesRead(myUserId) {
+        return sb
+          .from("messages")
+          .update({ read_at: new Date().toISOString() })
+          .neq("sender_id", myUserId)
+          .is("read_at", null);
+      },
+      deleteMessage(messageId) {
+        return sb.from("messages").delete().eq("id", messageId);
+      },
+
+      async uploadPhoto(userId, rawFile, prefix = "") {
+        const file = await UTILS.resizeImage(rawFile);
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const folder = prefix ? `${prefix}/${userId}` : userId;
+        const imagePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext || "jpg"}`;
+        const res = await sb.storage.from(CONFIG.PHOTO_BUCKET).upload(imagePath, file, { upsert: false });
+        return { imagePath, error: res.error };
+      },
+
+      async uploadPhotosBatch(userId, rawFiles) {
+        const results = await Promise.all(rawFiles.map((file) => this.uploadPhoto(userId, file)));
+        const failed = results.find((r) => r.error);
+        const uploadedPaths = results.filter((r) => !r.error && r.imagePath).map((r) => r.imagePath);
+
+        if (failed) {
+          if (uploadedPaths.length > 0) {
+            await this.removePhotos(uploadedPaths);
+          }
+          return { imagePaths: [], error: failed.error };
         }
-        html += '  </div>';
-        if (p.content) {
-          html += '  <div class="post-content">' + escapeHtml(p.content) + '</div>';
-        }
-        if (imgUrl) {
-          html += '  <img src="' + escapeHtml(imgUrl) + '" alt="첨부 사진" class="post-img" loading="lazy" />';
-        }
-        html += '  <div class="row">';
-        html += '    <button type="button" class="' + (isLiked ? "btn-primary" : "btn-soft") + ' btn-sm like-btn" data-id="' + p.id + '">';
-        html += (isLiked ? "♥ 좋아요 " : "♡ 좋아요 ") + likes.length;
-        html += '    </button>';
-        html += '  </div>';
+        return { imagePaths: uploadedPaths, error: null };
+      },
 
-        html += '  <div class="comments">';
-        pComments.forEach(function (c) {
-          html += '    <div class="comment-item">';
-          html += '      <div class="comment-author">' + escapeHtml(getDisplayName(c.author_email)) + ' · ' + escapeHtml(formatDate(c.created_at)) + '</div>';
-          html += '      <div>' + escapeHtml(c.content) + '</div>';
-          html += '    </div>';
+      async uploadAvatar(userId, rawFile) {
+        const file = await UTILS.resizeAvatar(rawFile);
+        const imagePath = `avatars/${userId}/${Date.now()}.jpg`;
+        const res = await sb.storage.from(CONFIG.PHOTO_BUCKET).upload(imagePath, file, { upsert: false });
+        return { imagePath, error: res.error };
+      },
+
+      removePhotos(paths) {
+        const clean = (paths || []).filter(Boolean);
+        if (!clean.length) return Promise.resolve({ error: null });
+        return sb.storage.from(CONFIG.PHOTO_BUCKET).remove(clean);
+      },
+
+      async getPhotoUrlsBatch(paths) {
+        const result = {};
+        const missing = [];
+        const uniquePaths = [...new Set((paths || []).filter(Boolean))];
+
+        uniquePaths.forEach((p) => {
+          const cached = STATE.getCachedUrl(p);
+          if (cached) result[p] = cached;
+          else missing.push(p);
         });
-        html += '    <form class="comment-form" data-post-id="' + p.id + '">';
-        html += '      <input type="text" class="comment-input" placeholder="댓글 남기기..." required />';
-        html += '      <button type="submit" class="btn-soft btn-sm">등록</button>';
-        html += '    </form>';
-        html += '  </div>';
-        html += '</div>';
+
+        if (missing.length > 0) {
+          const chunks = UTILS.chunkArray(missing, CONFIG.SIGNED_URL_CHUNK);
+          await Promise.all(
+            chunks.map(async (chunk) => {
+              const res = await sb.storage
+                .from(CONFIG.PHOTO_BUCKET)
+                .createSignedUrls(chunk, CONFIG.SIGNED_URL_TTL);
+
+              if (!res.error && Array.isArray(res.data)) {
+                res.data.forEach((item) => {
+                  if (item.path && item.signedUrl) {
+                    STATE.setCachedUrl(item.path, item.signedUrl);
+                    result[item.path] = item.signedUrl;
+                  }
+                });
+              }
+            })
+          );
+        }
+        return result;
+      },
+
+      createPost({ author_id, content, image_paths = [] }) {
+        return sb.from("posts").insert({
+          author_id,
+          content,
+          image_path: image_paths[0] || null,
+          image_paths,
+          liked_by: []
+        });
+      },
+
+      deletePost(postId) {
+        return sb.from("posts").delete().eq("id", postId);
+      },
+
+      toggleLike(postId, userId, shouldLike) {
+        if (shouldLike) {
+          return sb.from("likes").upsert({ post_id: postId, user_id: userId });
+        }
+        return sb.from("likes").delete().eq("post_id", postId).eq("user_id", userId);
+      },
+
+      createComment({ post_id, author_id, content, parent_id = null }) {
+        return sb
+          .from("comments")
+          .insert({ post_id, author_id, content, parent_id })
+          .select()
+          .single();
+      },
+
+      deleteComment(commentId) {
+        return sb.from("comments").delete().eq("id", commentId);
       }
+    };
 
-      $("feedList").innerHTML = html;
-    }
+    // =========================================================================
+    // 5. MEDIA : 다중 사진 첨부 미리보기 & 슬라이드 캐러셀 전담
+    // =========================================================================
+    const MEDIA = {
+      addFiles(fileList) {
+        const { showToast } = UTILS;
+        const incoming = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+        if (!incoming.length) return;
 
-    $("loginForm").addEventListener("submit", async function (e) {
-      e.preventDefault();
-      $("loginBtn").disabled = true;
-      $("authMsg").textContent = "로그인 중...";
-      var email = $("emailInput").value.trim();
-      var password = $("passwordInput").value;
-      var res = await sb.auth.signInWithPassword({ email: email, password: password });
-      $("loginBtn").disabled = false;
-      if (res.error) {
-        $("authMsg").textContent = "로그인 실패: " + res.error.message;
-        return;
-      }
-      $("authMsg").textContent = "";
-      $("passwordInput").value = "";
-      await applyUserSession(res.data && res.data.user ? res.data.user : null);
-    });
-
-    $("logoutBtn").addEventListener("click", async function () {
-      await sb.auth.signOut();
-      signedUrlCache = {};
-      await applyUserSession(null);
-    });
-
-    $("postForm").addEventListener("submit", async function (e) {
-      e.preventDefault();
-      if (!currentUser) return;
-      var content = $("postContent").value.trim();
-      var file = $("photoInput").files[0];
-      if (!content && !file) {
-        $("postMsg").textContent = "글이나 사진 중 하나는 넣어주세요.";
-        return;
-      }
-
-      $("postBtn").disabled = true;
-      $("postMsg").textContent = "저장 중...";
-
-      var imagePath = null;
-      if (file) {
-        var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-        imagePath = currentUser.id + "/" + Date.now() + "_" + Math.random().toString(36).slice(2, 7) + "." + (ext || "jpg");
-        var upRes = await sb.storage.from("photos").upload(imagePath, file, { upsert: false });
-        if (upRes.error) {
-          $("postBtn").disabled = false;
-          $("postMsg").textContent = "사진 업로드 실패: " + upRes.error.message;
+        const remaining = CONFIG.MAX_PHOTOS_PER_POST - STATE.pendingFiles.length;
+        if (remaining <= 0) {
+          showToast(`사진은 최대 ${CONFIG.MAX_PHOTOS_PER_POST}장까지 첨부할 수 있어요.`, true);
           return;
         }
-      }
 
-      var insRes = await sb.from("posts").insert({
-        author_email: currentUser.email,
-        content: content,
-        image_path: imagePath,
-        liked_by: []
-      });
-
-      $("postBtn").disabled = false;
-      if (insRes.error) {
-        $("postMsg").textContent = "글 저장 실패: " + insRes.error.message;
-        return;
-      }
-
-      $("postContent").value = "";
-      $("photoInput").value = "";
-      $("postMsg").textContent = "등록 완료!";
-      await loadFeed();
-    });
-
-    $("feedList").addEventListener("click", async function (e) {
-      var likeBtn = e.target.closest(".like-btn");
-      if (likeBtn && currentUser) {
-        var postId = Number(likeBtn.getAttribute("data-id"));
-        var curRes = await sb.from("posts").select("liked_by").eq("id", postId).single();
-        if (!curRes.error && curRes.data) {
-          var arr = Array.isArray(curRes.data.liked_by) ? curRes.data.liked_by.slice() : [];
-          var idx = arr.indexOf(currentUser.email);
-          if (idx === -1) arr.push(currentUser.email);
-          else arr.splice(idx, 1);
-          await sb.from("posts").update({ liked_by: arr }).eq("id", postId);
-          await loadFeed();
+        const accepted = incoming.slice(0, remaining);
+        if (incoming.length > remaining) {
+          showToast(`최대 ${CONFIG.MAX_PHOTOS_PER_POST}장까지만 선택되었습니다.`, true);
         }
-        return;
-      }
 
-      var delBtn = e.target.closest(".del-post-btn");
-      if (delBtn && currentUser) {
-        if (!confirm("이 글을 삭제할까요?")) return;
-        var id = Number(delBtn.getAttribute("data-id"));
-        var path = delBtn.getAttribute("data-path");
-        if (path) {
-          await sb.storage.from("photos").remove([path]);
+        accepted.forEach((file) => {
+          STATE.pendingFiles.push({
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            file,
+            previewUrl: URL.createObjectURL(file)
+          });
+        });
+
+        this.renderComposerPreviews();
+      },
+
+      removeFile(tempId) {
+        const idx = STATE.pendingFiles.findIndex((item) => item.id === tempId);
+        if (idx === -1) return;
+        URL.revokeObjectURL(STATE.pendingFiles[idx].previewUrl);
+        STATE.pendingFiles.splice(idx, 1);
+        this.renderComposerPreviews();
+      },
+
+      clearFiles() {
+        STATE.pendingFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+        STATE.pendingFiles = [];
+        this.renderComposerPreviews();
+      },
+
+      renderComposerPreviews() {
+        const { $, escapeHtml } = UTILS;
+        const listEl = $("photoPreviewList");
+        const hintEl = $("photoCountHint");
+        if (!listEl) return;
+
+        listEl.innerHTML = STATE.pendingFiles
+          .map(
+            (item) => `
+              <div class="preview-thumb">
+                <img src="${escapeHtml(item.previewUrl)}" alt="선택한 사진" />
+                <button type="button" class="preview-remove" data-remove-photo="${escapeHtml(item.id)}" aria-label="사진 제거">✕</button>
+              </div>
+            `
+          )
+          .join("");
+
+        if (hintEl) {
+          hintEl.textContent = STATE.pendingFiles.length
+            ? `${STATE.pendingFiles.length} / ${CONFIG.MAX_PHOTOS_PER_POST}장`
+            : "";
         }
-        await sb.from("posts").delete().eq("id", id);
-        await loadFeed();
-      }
-    });
+      },
 
-    $("feedList").addEventListener("submit", async function (e) {
-      var form = e.target.closest(".comment-form");
-      if (!form || !currentUser) return;
-      e.preventDefault();
-      var input = form.querySelector(".comment-input");
-      var text = input.value.trim();
-      if (!text) return;
-      var postId = Number(form.getAttribute("data-post-id"));
-      var res = await sb.from("comments").insert({
-        post_id: postId,
-        author_email: currentUser.email,
-        content: text
-      });
-      if (!res.error) {
+      renderPostGallery(imageUrls) {
+        const { escapeHtml } = UTILS;
+        const urls = (imageUrls || []).filter(Boolean);
+        if (!urls.length) return "";
+        if (urls.length === 1) {
+          return `<img src="${escapeHtml(urls[0])}" alt="첨부 사진" class="post-img" loading="lazy" />`;
+        }
+
+        const slidesHtml = urls
+          .map(
+            (url, idx) => `
+              <div class="carousel-slide">
+                <img src="${escapeHtml(url)}" alt="첨부 사진 ${idx + 1}" loading="lazy" />
+              </div>
+            `
+          )
+          .join("");
+
+        const dotsHtml = urls
+          .map((_, idx) => `<span class="carousel-dot${idx === 0 ? " active" : ""}"></span>`)
+          .join("");
+
+        return `
+          <div class="carousel" data-total="${urls.length}">
+            <div class="carousel-track">${slidesHtml}</div>
+            <span class="carousel-count">1 / ${urls.length}</span>
+            <button type="button" class="carousel-nav prev" data-dir="-1" aria-label="이전 사진">‹</button>
+            <button type="button" class="carousel-nav next" data-dir="1" aria-label="다음 사진">›</button>
+            <div class="carousel-dots">${dotsHtml}</div>
+          </div>
+        `;
+      },
+
+      updateCarouselIndicators(track) {
+        const carousel = track.closest(".carousel");
+        if (!carousel) return;
+        const width = track.clientWidth;
+        if (!width) return;
+
+        const total = Number(carousel.getAttribute("data-total")) || 1;
+        const idx = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / width)));
+
+        const countEl = carousel.querySelector(".carousel-count");
+        if (countEl) countEl.textContent = `${idx + 1} / ${total}`;
+
+        carousel.querySelectorAll(".carousel-dot").forEach((dot, i) => {
+          dot.classList.toggle("active", i === idx);
+        });
+      },
+
+      handleCarouselClick(e) {
+        const navBtn = e.target.closest(".carousel-nav");
+        if (!navBtn) return false;
+        const carousel = navBtn.closest(".carousel");
+        const track = carousel?.querySelector(".carousel-track");
+        if (!track) return true;
+
+        const dir = Number(navBtn.getAttribute("data-dir")) || 1;
+        const width = track.clientWidth;
+        const total = Number(carousel.getAttribute("data-total")) || 1;
+        const curIdx = Math.round(track.scrollLeft / width);
+        const nextIdx = Math.min(total - 1, Math.max(0, curIdx + dir));
+        track.scrollTo({ left: nextIdx * width, behavior: "smooth" });
+        return true;
+      }
+    };
+
+    // =========================================================================
+    // 6. COMMENTS : 댓글 · 대댓글 트리 렌더링 및 피드/모달 동기화 전담
+    // =========================================================================
+    const COMMENTS = {
+      groupByParent(comments) {
+        const roots = [];
+        const rootIds = new Set();
+        const repliesByParent = {};
+
+        comments.forEach((c) => {
+          if (!c.parent_id) {
+            roots.push(c);
+            rootIds.add(c.id);
+          }
+        });
+
+        comments.forEach((c) => {
+          if (!c.parent_id) return;
+          if (rootIds.has(c.parent_id)) {
+            if (!repliesByParent[c.parent_id]) repliesByParent[c.parent_id] = [];
+            repliesByParent[c.parent_id].push(c);
+          } else {
+            roots.push(c);
+          }
+        });
+
+        return { roots, repliesByParent };
+      },
+
+      renderItem(comment, rootId, isReply = false) {
+        const { escapeHtml, formatDate } = UTILS;
+        const name = STATE.getDisplayName(comment.author_id);
+        const isMine = Boolean(STATE.currentUser && comment.author_id === STATE.currentUser.id);
+        const delBtn = isMine
+          ? `<button type="button" class="comment-action-btn del-comment-btn" data-id="${comment.id}" data-post-id="${comment.post_id}" data-is-reply="${isReply ? "1" : "0"}">삭제</button>`
+          : "";
+
+        return `
+          <div class="comment-item${isReply ? " is-reply" : ""}" data-comment-id="${comment.id}">
+            <div class="comment-head">
+              <div class="comment-author">
+                ${UI.renderAvatarHtml(comment.author_id, "avatar-sm", true)}
+                <span>${escapeHtml(name)} · ${escapeHtml(formatDate(comment.created_at))}</span>
+              </div>
+              <div class="comment-actions">
+                <button type="button" class="comment-action-btn reply-btn" data-root-id="${rootId}" data-author="${escapeHtml(name)}">답글</button>
+                ${delBtn}
+              </div>
+            </div>
+            <div class="comment-body">${escapeHtml(comment.content)}</div>
+          </div>
+        `;
+      },
+
+      renderThread(root, replies = []) {
+        const repliesHtml = replies.map((r) => this.renderItem(r, root.id, true)).join("");
+        return `
+          <div class="comment-thread" data-thread-id="${root.id}">
+            ${this.renderItem(root, root.id, false)}
+            <div class="reply-list">${repliesHtml}</div>
+          </div>
+        `;
+      },
+
+      renderThreadsHtml(comments) {
+        const { roots, repliesByParent } = this.groupByParent(comments || []);
+        return roots
+          .map((root) => this.renderThread(root, repliesByParent[root.id] || []))
+          .join("");
+      },
+
+      renderSection(postId, comments) {
+        return `
+          <div class="comments" data-post-id="${postId}">
+            <div class="comment-list">${this.renderThreadsHtml(comments)}</div>
+            <div class="reply-banner hidden">
+              <span class="reply-target-text"></span>
+              <button type="button" class="comment-action-btn reply-cancel-btn">취소</button>
+            </div>
+            <form class="comment-form" data-post-id="${postId}" data-parent-id="">
+              <input type="text" class="comment-input" placeholder="댓글 남기기..." required />
+              <button type="submit" class="btn-soft btn-sm">등록</button>
+            </form>
+          </div>
+        `;
+      },
+
+      syncSiblingLists(postId, originCommentsBox) {
+        const html = this.renderThreadsHtml(STATE.commentsByPost[postId] || []);
+        document.querySelectorAll(`.comments[data-post-id="${postId}"]`).forEach((box) => {
+          if (box === originCommentsBox) return;
+          const list = box.querySelector(".comment-list");
+          if (list) list.innerHTML = html;
+        });
+      },
+
+      setReplyTarget(commentsBox, rootId, authorName) {
+        const form = commentsBox.querySelector(".comment-form");
+        const banner = commentsBox.querySelector(".reply-banner");
+        const targetText = commentsBox.querySelector(".reply-target-text");
+        const input = commentsBox.querySelector(".comment-input");
+        if (!form || !banner || !input) return;
+
+        form.setAttribute("data-parent-id", String(rootId));
+        targetText.textContent = `↳ ${authorName} 님에게 답글 작성 중`;
+        banner.classList.remove("hidden");
+        input.placeholder = `${authorName} 님에게 답글 남기기...`;
+        input.focus();
+      },
+
+      clearReplyTarget(commentsBox) {
+        const form = commentsBox?.querySelector(".comment-form");
+        const banner = commentsBox?.querySelector(".reply-banner");
+        const input = commentsBox?.querySelector(".comment-input");
+        if (!form || !banner || !input) return;
+
+        form.setAttribute("data-parent-id", "");
+        banner.classList.add("hidden");
+        input.placeholder = "댓글 남기기...";
+      },
+
+      async handleClick(e) {
+        const { showToast } = UTILS;
+
+        const replyBtn = e.target.closest(".reply-btn");
+        if (replyBtn && STATE.currentUser) {
+          const commentsBox = replyBtn.closest(".comments");
+          const rootId = replyBtn.getAttribute("data-root-id");
+          const author = replyBtn.getAttribute("data-author") || "멤버";
+          if (commentsBox && rootId) {
+            this.setReplyTarget(commentsBox, rootId, author);
+          }
+          return true;
+        }
+
+        const cancelBtn = e.target.closest(".reply-cancel-btn");
+        if (cancelBtn) {
+          this.clearReplyTarget(cancelBtn.closest(".comments"));
+          return true;
+        }
+
+        const delBtn = e.target.closest(".del-comment-btn");
+        if (delBtn && STATE.currentUser) {
+          const commentId = Number(delBtn.getAttribute("data-id"));
+          const postId = Number(delBtn.getAttribute("data-post-id"));
+          const isReply = delBtn.getAttribute("data-is-reply") === "1";
+          const thread = delBtn.closest(".comment-thread");
+          const hasReplies = !isReply && thread?.querySelector(".reply-list")?.children.length > 0;
+          const confirmMsg = isReply
+            ? "이 답글을 삭제할까요?"
+            : hasReplies
+              ? "이 댓글과 달린 답글을 모두 삭제할까요?"
+              : "이 댓글을 삭제할까요?";
+
+          if (!confirm(confirmMsg)) return true;
+
+          delBtn.disabled = true;
+          const res = await API.deleteComment(commentId);
+          if (res.error) {
+            delBtn.disabled = false;
+            showToast("댓글 삭제에 실패했습니다.", true);
+            return true;
+          }
+
+          if (STATE.commentsByPost[postId]) {
+            STATE.commentsByPost[postId] = STATE.commentsByPost[postId].filter(
+              (c) => c.id !== commentId && c.parent_id !== commentId
+            );
+          }
+
+          const commentsBox = delBtn.closest(".comments");
+          if (isReply) {
+            delBtn.closest(".comment-item")?.remove();
+          } else {
+            const activeParent = commentsBox?.querySelector(".comment-form")?.getAttribute("data-parent-id");
+            if (activeParent && Number(activeParent) === commentId) {
+              this.clearReplyTarget(commentsBox);
+            }
+            thread?.remove();
+          }
+
+          this.syncSiblingLists(postId, commentsBox);
+          showToast(isReply ? "답글을 삭제했습니다." : "댓글을 삭제했습니다.");
+          return true;
+        }
+
+        return false;
+      },
+
+      async handleSubmit(e) {
+        const form = e.target.closest(".comment-form");
+        if (!form || !STATE.currentUser) return;
+
+        e.preventDefault();
+        const { showToast } = UTILS;
+        const input = form.querySelector(".comment-input");
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const postId = Number(form.getAttribute("data-post-id"));
+        const rawParentId = form.getAttribute("data-parent-id");
+        const parentId = rawParentId ? Number(rawParentId) : null;
+
+        if (submitBtn) submitBtn.disabled = true;
+
+        const res = await API.createComment({
+          post_id: postId,
+          author_id: STATE.currentUser.id,
+          content: text,
+          parent_id: parentId
+        });
+
+        if (submitBtn) submitBtn.disabled = false;
+
+        if (res.error || !res.data) {
+          showToast(parentId ? "답글 등록에 실패했습니다." : "댓글 등록에 실패했습니다.", true);
+          return;
+        }
+
         input.value = "";
-        await loadFeed();
-      }
-    });
+        const commentsBox = form.closest(".comments");
+        const created = res.data;
 
-    refreshSession();
+        if (!STATE.commentsByPost[postId]) STATE.commentsByPost[postId] = [];
+        STATE.commentsByPost[postId].push(created);
+
+        if (created.parent_id) {
+          const replyList = commentsBox?.querySelector(`.comment-thread[data-thread-id="${created.parent_id}"] .reply-list`);
+          if (replyList) {
+            replyList.insertAdjacentHTML("beforeend", this.renderItem(created, created.parent_id, true));
+          } else {
+            commentsBox?.querySelector(".comment-list")?.insertAdjacentHTML("beforeend", this.renderThread(created, []));
+          }
+          this.clearReplyTarget(commentsBox);
+        } else {
+          commentsBox?.querySelector(".comment-list")?.insertAdjacentHTML("beforeend", this.renderThread(created, []));
+        }
+
+        this.syncSiblingLists(postId, commentsBox);
+      }
+    };
+
+    // =========================================================================
+    // 7. PRESENCE : 실시간 접속 상태(Presence) + 마지막 접속 시각 관리
+    // =========================================================================
+    const PRESENCE = {
+      channel: null,
+      userId: null,
+      heartbeatTimer: null,
+      visibilityHandler: null,
+      pageHideHandler: null,
+
+      async trackSelf() {
+        if (!this.channel || !this.userId) return;
+        try {
+          await this.channel.track({
+            user_id: this.userId,
+            online_at: new Date().toISOString()
+          });
+        } catch (e) {}
+      },
+
+      async untrackSelf() {
+        if (!this.channel) return;
+        try {
+          await this.channel.untrack();
+        } catch (e) {}
+      },
+
+      async pingLastSeen() {
+        if (!this.userId) return;
+        const nowIso = new Date().toISOString();
+        if (STATE.profiles[this.userId]) {
+          STATE.profiles[this.userId].last_seen_at = nowIso;
+        }
+        await API.touchLastSeen(this.userId);
+      },
+
+      syncFromChannel() {
+        if (!this.channel) return;
+        const prevOnline = new Set(STATE.onlineUserIds);
+        const stateObj = this.channel.presenceState() || {};
+        const nextOnlineIds = Object.keys(stateObj).filter(
+          (key) => Array.isArray(stateObj[key]) && stateObj[key].length > 0
+        );
+
+        const nextSet = new Set(nextOnlineIds);
+        prevOnline.forEach((uid) => {
+          if (!nextSet.has(uid) && STATE.profiles[uid]) {
+            STATE.profiles[uid].last_seen_at = new Date().toISOString();
+          }
+        });
+
+        STATE.setOnlineUsers(nextOnlineIds);
+        UI.renderPresenceStatus();
+      },
+
+      start(userId) {
+        if (!sb || !userId) return;
+        if (this.userId === userId && this.channel) return;
+        this.stop();
+
+        this.userId = userId;
+        this.channel = sb.channel(CONFIG.PRESENCE_CHANNEL, {
+          config: { presence: { key: userId } }
+        });
+
+        this.channel.on("presence", { event: "sync" }, () => {
+          this.syncFromChannel();
+        });
+
+        this.channel.subscribe(async (status) => {
+          if (status === "SUBSCRIBED" && document.visibilityState !== "hidden") {
+            await this.trackSelf();
+            await this.pingLastSeen();
+          }
+        });
+
+        this.heartbeatTimer = setInterval(() => {
+          if (document.visibilityState === "visible") {
+            this.pingLastSeen();
+            UI.renderPresenceStatus();
+          }
+        }, CONFIG.LAST_SEEN_INTERVAL_MS);
+
+        this.visibilityHandler = () => {
+          if (!this.userId) return;
+          if (document.visibilityState === "hidden") {
+            this.pingLastSeen();
+            this.untrackSelf();
+          } else {
+            this.trackSelf();
+            this.pingLastSeen();
+            UI.renderPresenceStatus();
+          }
+        };
+
+        this.pageHideHandler = () => {
+          this.untrackSelf();
+        };
+
+        document.addEventListener("visibilitychange", this.visibilityHandler);
+        window.addEventListener("pagehide", this.pageHideHandler);
+      },
+
+      stop() {
+        if (this.heartbeatTimer) {
+          clearInterval(this.heartbeatTimer);
+          this.heartbeatTimer = null;
+        }
+        if (this.visibilityHandler) {
+          document.removeEventListener("visibilitychange", this.visibilityHandler);
+          this.visibilityHandler = null;
+        }
+        if (this.pageHideHandler) {
+          window.removeEventListener("pagehide", this.pageHideHandler);
+          this.pageHideHandler = null;
+        }
+        if (this.channel && sb) {
+          sb.removeChannel(this.channel);
+        }
+        this.channel = null;
+        this.userId = null;
+        STATE.onlineUserIds.clear();
+      }
+    };
+
+    // =========================================================================
+    // 8. DM : Love Whisper 실시간 1:1 메시지 · 읽음 표시 · 사진 전송 전담
+    // =========================================================================
+    const DM = {
+      channel: null,
+      userId: null,
+      visibilityHandler: null,
+
+      start(userId) {
+        if (!sb || !userId) return;
+        if (this.userId === userId && this.channel) return;
+        this.stop();
+
+        this.userId = userId;
+        this.loadMessages({ appendOlder: false });
+
+        this.channel = sb
+          .channel(CONFIG.DM_CHANNEL)
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+            if (payload.new) this.handleRealtimeInsert(payload.new);
+          })
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (payload) => {
+            if (payload.new) this.handleRealtimeUpdate(payload.new);
+          })
+          .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, (payload) => {
+            if (payload.old?.id) this.handleRealtimeDelete(payload.old.id);
+          })
+          .subscribe();
+
+        this.visibilityHandler = () => {
+          if (document.visibilityState === "visible" && STATE.activeTab === "dm") {
+            this.markAsRead();
+          }
+        };
+        document.addEventListener("visibilitychange", this.visibilityHandler);
+      },
+
+      stop() {
+        if (this.visibilityHandler) {
+          document.removeEventListener("visibilitychange", this.visibilityHandler);
+          this.visibilityHandler = null;
+        }
+        if (this.channel && sb) {
+          sb.removeChannel(this.channel);
+        }
+        this.channel = null;
+        this.userId = null;
+        this.clearPendingPhoto();
+        this.updateUnreadBadge();
+      },
+
+      async loadMessages({ appendOlder = false } = {}) {
+        if (!STATE.currentUser) return;
+        const reqId = ++STATE.dmRequestId;
+        const beforeIso = appendOlder && STATE.messages.length ? STATE.messages[0].created_at : null;
+
+        const res = await API.fetchMessages(CONFIG.DM_PAGE_SIZE, beforeIso);
+        if (reqId !== STATE.dmRequestId || res.error) return;
+
+        const rows = (res.data || []).slice().reverse();
+        STATE.hasMoreMessages = (res.data || []).length === CONFIG.DM_PAGE_SIZE;
+
+        const imgPaths = rows.map((m) => m.image_path).filter(Boolean);
+        if (imgPaths.length > 0) {
+          await API.getPhotoUrlsBatch(imgPaths);
+        }
+        if (reqId !== STATE.dmRequestId) return;
+
+        if (appendOlder) {
+          const existingIds = new Set(STATE.messages.map((m) => m.id));
+          const olderOnly = rows.filter((m) => !existingIds.has(m.id));
+          STATE.messages = [...olderOnly, ...STATE.messages];
+        } else {
+          STATE.messages = rows;
+        }
+
+        this.updateUnreadBadge();
+        this.renderHeader();
+
+        if (STATE.activeTab === "dm") {
+          this.renderMessages(appendOlder ? "prepend" : "bottom");
+          if (document.visibilityState === "visible") {
+            this.markAsRead();
+          }
+        }
+      },
+
+      async handleRealtimeInsert(msg) {
+        if (!STATE.currentUser) return;
+        const exists = STATE.messages.some((m) => m.id === msg.id);
+        if (exists) return;
+
+        if (msg.image_path) {
+          await API.getPhotoUrlsBatch([msg.image_path]);
+        }
+
+        const listEl = UTILS.$("dmList");
+        const nearBottom = !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 120;
+
+        STATE.messages.push(msg);
+        STATE.messages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+        const isFromPartner = msg.sender_id !== STATE.currentUser.id;
+        const isViewingDm = STATE.activeTab === "dm" && document.visibilityState === "visible";
+
+        if (STATE.activeTab === "dm") {
+          this.renderMessages(nearBottom || !isFromPartner ? "bottom" : "preserve");
+        }
+
+        if (isFromPartner && isViewingDm) {
+          await this.markAsRead();
+        } else if (isFromPartner) {
+          this.updateUnreadBadge();
+          UTILS.showToast(`💌 ${STATE.getDisplayName(msg.sender_id)} 님의 새 메시지`);
+        }
+      },
+
+      handleRealtimeUpdate(updated) {
+        const idx = STATE.messages.findIndex((m) => m.id === updated.id);
+        if (idx === -1) return;
+        STATE.messages[idx] = { ...STATE.messages[idx], ...updated };
+        this.updateUnreadBadge();
+
+        if (STATE.activeTab === "dm" && updated.read_at) {
+          const unreadEl = UTILS.$("dmList")?.querySelector(`.dm-row[data-msg-id="${updated.id}"] .dm-unread-num`);
+          if (unreadEl) unreadEl.remove();
+        }
+      },
+
+      handleRealtimeDelete(deletedId) {
+        const prevLen = STATE.messages.length;
+        STATE.messages = STATE.messages.filter((m) => m.id !== deletedId);
+        if (STATE.messages.length === prevLen) return;
+
+        this.updateUnreadBadge();
+        if (STATE.activeTab === "dm") {
+          this.renderMessages("preserve");
+        }
+      },
+
+      async markAsRead() {
+        if (!STATE.currentUser) return;
+        const unreadPartnerMsgs = STATE.messages.filter(
+          (m) => m.sender_id !== STATE.currentUser.id && !m.read_at
+        );
+        if (!unreadPartnerMsgs.length) {
+          this.updateUnreadBadge();
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        unreadPartnerMsgs.forEach((m) => {
+          m.read_at = nowIso;
+        });
+        this.updateUnreadBadge();
+
+        await API.markMessagesRead(STATE.currentUser.id);
+      },
+
+      updateUnreadBadge() {
+        const badge = UTILS.$("dmUnreadBadge");
+        if (!badge) return;
+        const count = STATE.getUnreadDmCount();
+        if (count > 0) {
+          badge.textContent = count > 99 ? "99+" : String(count);
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+      },
+
+      onTabEnter() {
+        this.renderHeader();
+        this.renderMessages("bottom");
+        this.markAsRead();
+      },
+
+      renderHeader() {
+        const { $, escapeHtml } = UTILS;
+        const headerEl = $("dmHeader");
+        if (!headerEl || !STATE.currentUser) return;
+
+        const partner = STATE.getPartnerProfile();
+        if (!partner) {
+          headerEl.innerHTML = `<span class="sub">💌 Love Whisper</span>`;
+          return;
+        }
+
+        headerEl.innerHTML = `
+          <div class="dm-partner-wrap">
+            ${UI.renderAvatarHtml(partner.id, "avatar-md", true)}
+            <div>
+              <div class="dm-partner-name">${escapeHtml(partner.nickname || "상대방")}</div>
+              <div class="profile-mini-status" data-user-id="${escapeHtml(partner.id)}">
+                ${UI.renderStatusPillHtml(partner.id, false)}
+              </div>
+            </div>
+          </div>
+          <span class="sub">💌 Love Whisper</span>
+        `;
+      },
+
+      renderBubble(msg) {
+        const { escapeHtml, formatTimeOnly } = UTILS;
+        const isMine = Boolean(STATE.currentUser && msg.sender_id === STATE.currentUser.id);
+        const imgUrl = msg.image_path ? STATE.getCachedUrl(msg.image_path) : "";
+
+        const imgHtml = imgUrl
+          ? `<img src="${escapeHtml(imgUrl)}" alt="전송된 사진" class="dm-bubble-img" data-dm-open-img="${escapeHtml(imgUrl)}" loading="lazy" />`
+          : "";
+        const textHtml = msg.content ? `<div>${escapeHtml(msg.content)}</div>` : "";
+        const unreadHtml = isMine && !msg.read_at ? `<span class="dm-unread-num">1</span>` : "";
+        const delHtml = isMine
+          ? `<button type="button" class="dm-del-btn" data-dm-del="${msg.id}">삭제</button>`
+          : "";
+        const timeHtml = `<span>${escapeHtml(formatTimeOnly(msg.created_at))}</span>`;
+
+        if (isMine) {
+          return `
+            <div class="dm-row is-mine" data-msg-id="${msg.id}">
+              <div class="dm-meta">
+                ${unreadHtml}
+                ${timeHtml}
+                ${delHtml}
+              </div>
+              <div class="dm-bubble-col">
+                <div class="dm-bubble">${imgHtml}${textHtml}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="dm-row" data-msg-id="${msg.id}">
+            ${UI.renderAvatarHtml(msg.sender_id, "avatar-md", true)}
+            <div class="dm-bubble-col">
+              <div class="dm-bubble">${imgHtml}${textHtml}</div>
+            </div>
+            <div class="dm-meta">${timeHtml}</div>
+          </div>
+        `;
+      },
+
+      renderMessages(scrollMode = "preserve") {
+        const { $, escapeHtml, formatDateKey, formatDayLabel } = UTILS;
+        const listEl = $("dmList");
+        if (!listEl) return;
+
+        const prevScrollHeight = listEl.scrollHeight;
+        const prevScrollTop = listEl.scrollTop;
+
+        if (!STATE.messages.length) {
+          listEl.innerHTML =
+            '<div class="dm-empty">아직 나눈 메시지가 없어요.<br/>첫 속삭임을 보내보세요 💌</div>';
+          return;
+        }
+
+        let html = "";
+        if (STATE.hasMoreMessages) {
+          html += `<button type="button" id="dmLoadOlderBtn" class="btn-light btn-sm dm-load-older">이전 대화 더 보기</button>`;
+        }
+
+        let lastDayKey = "";
+        STATE.messages.forEach((msg) => {
+          const dayKey = formatDateKey(msg.created_at);
+          if (dayKey && dayKey !== lastDayKey) {
+            html += `<div class="dm-day-divider">${escapeHtml(formatDayLabel(msg.created_at))}</div>`;
+            lastDayKey = dayKey;
+          }
+          html += this.renderBubble(msg);
+        });
+
+        listEl.innerHTML = html;
+
+        if (scrollMode === "bottom") {
+          listEl.scrollTop = listEl.scrollHeight;
+        } else if (scrollMode === "prepend") {
+          listEl.scrollTop = listEl.scrollHeight - prevScrollHeight;
+        } else {
+          listEl.scrollTop = prevScrollTop;
+        }
+      },
+
+      setPendingPhoto(file) {
+        if (!file || !file.type.startsWith("image/")) return;
+        this.clearPendingPhoto();
+        STATE.dmPendingPhoto = {
+          file,
+          previewUrl: URL.createObjectURL(file)
+        };
+        const box = UTILS.$("dmPhotoPreview");
+        if (box) {
+          box.innerHTML = `
+            <div class="preview-thumb" style="width:58px; height:58px;">
+              <img src="${UTILS.escapeHtml(STATE.dmPendingPhoto.previewUrl)}" alt="첨부 사진" />
+              <button type="button" class="preview-remove" data-dm-clear-photo="1" aria-label="사진 취소">✕</button>
+            </div>
+            <span class="sub">사진 1장 첨부됨</span>
+          `;
+          box.classList.remove("hidden");
+        }
+      },
+
+      clearPendingPhoto() {
+        if (STATE.dmPendingPhoto?.previewUrl) {
+          URL.revokeObjectURL(STATE.dmPendingPhoto.previewUrl);
+        }
+        STATE.dmPendingPhoto = null;
+        const box = UTILS.$("dmPhotoPreview");
+        if (box) {
+          box.innerHTML = "";
+          box.classList.add("hidden");
+        }
+      },
+
+      async handleSubmit(e) {
+        e.preventDefault();
+        if (!STATE.currentUser) return;
+
+        const { $, showToast } = UTILS;
+        const input = $("dmInput");
+        const sendBtn = $("dmSendBtn");
+        const content = input.value.trim();
+        const pendingFile = STATE.dmPendingPhoto?.file || null;
+
+        if (!content && !pendingFile) return;
+
+        sendBtn.disabled = true;
+        let imagePath = null;
+
+        if (pendingFile) {
+          const upRes = await API.uploadPhoto(STATE.currentUser.id, pendingFile, "dm");
+          if (upRes.error) {
+            sendBtn.disabled = false;
+            showToast(`사진 전송 실패: ${upRes.error.message}`, true);
+            return;
+          }
+          imagePath = upRes.imagePath;
+        }
+
+        const res = await API.sendMessage({
+          sender_id: STATE.currentUser.id,
+          content,
+          image_path: imagePath
+        });
+
+        sendBtn.disabled = false;
+
+        if (res.error || !res.data) {
+          if (imagePath) await API.removePhotos([imagePath]);
+          showToast(`메시지 전송 실패: ${res.error?.message || "오류"}`, true);
+          return;
+        }
+
+        input.value = "";
+        input.style.height = "";
+        this.clearPendingPhoto();
+
+        if (res.data.image_path) {
+          await API.getPhotoUrlsBatch([res.data.image_path]);
+        }
+
+        if (!STATE.messages.some((m) => m.id === res.data.id)) {
+          STATE.messages.push(res.data);
+          this.renderMessages("bottom");
+        }
+      },
+
+      async handleClick(e) {
+        const { showToast } = UTILS;
+
+        const avatarBtn = e.target.closest("[data-view-profile]");
+        if (avatarBtn && STATE.currentUser) {
+          const targetUid = avatarBtn.getAttribute("data-view-profile");
+          if (targetUid) PROFILE.openUserProfile(targetUid);
+          return;
+        }
+
+        if (e.target.closest("#dmLoadOlderBtn")) {
+          const btn = e.target.closest("#dmLoadOlderBtn");
+          btn.disabled = true;
+          btn.textContent = "불러오는 중...";
+          await this.loadMessages({ appendOlder: true });
+          return;
+        }
+
+        if (e.target.closest("[data-dm-clear-photo]")) {
+          this.clearPendingPhoto();
+          return;
+        }
+
+        const imgEl = e.target.closest("[data-dm-open-img]");
+        if (imgEl) {
+          window.open(imgEl.getAttribute("data-dm-open-img"), "_blank", "noopener");
+          return;
+        }
+
+        const delBtn = e.target.closest("[data-dm-del]");
+        if (delBtn && STATE.currentUser) {
+          if (!confirm("이 메시지를 삭제할까요?")) return;
+          const msgId = Number(delBtn.getAttribute("data-dm-del"));
+          const target = STATE.messages.find((m) => m.id === msgId);
+          delBtn.disabled = true;
+
+          if (target?.image_path) {
+            await API.removePhotos([target.image_path]);
+          }
+
+          const res = await API.deleteMessage(msgId);
+          if (res.error) {
+            delBtn.disabled = false;
+            showToast("메시지 삭제에 실패했습니다.", true);
+            return;
+          }
+
+          STATE.messages = STATE.messages.filter((m) => m.id !== msgId);
+          this.renderMessages("preserve");
+          showToast("메시지를 삭제했습니다.");
+        }
+      }
+    };
+
+    // =========================================================================
+    // 9. PROFILE : 인스타형 내/상대 프로필 · 전체 게시물 그리드 · 모달 전담
+    // =========================================================================
+    const PROFILE = {
+      openUserProfile(userId) {
+        if (!STATE.currentUser || !userId) return;
+        this.closePostModal();
+        STATE.viewingProfileId = userId;
+        UI.switchTab("profile");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      },
+
+      render() {
+        const targetId = STATE.getActiveProfileId();
+        if (!targetId) return;
+        this.renderHeader(targetId);
+        this.renderPostsGrid(targetId);
+      },
+
+      renderHeader(targetId) {
+        const { $, escapeHtml } = UTILS;
+        const isMe = Boolean(STATE.currentUser && targetId === STATE.currentUser.id);
+        const profile = STATE.getProfile(targetId);
+        const userPosts = STATE.getPostsByUser(targetId);
+        const totalPhotoCount = userPosts.reduce((sum, p) => sum + UTILS.getPostImagePaths(p).length, 0);
+        const bioText = profile?.bio?.trim() || "";
+
+        const actionHtml = isMe
+          ? `<button type="button" id="openProfileEditBtn" class="icon-btn" title="내 프로필 수정" aria-label="내 프로필 수정">⚙️</button>`
+          : `<button type="button" class="btn-soft btn-sm back-my-profile-btn">← 내 프로필</button>`;
+
+        const emptyBioText = isMe
+          ? "톱니바퀴(⚙️)를 눌러 상태메시지를 적어보세요"
+          : "상태메시지가 없어요";
+
+        $("profileHeaderCard").innerHTML = `
+          <div class="ig-profile">
+            ${UI.renderAvatarHtml(targetId, "avatar-xl", false)}
+            <div class="ig-profile-info">
+              <div class="ig-profile-top">
+                <div class="ig-profile-name-wrap">
+                  <h2 class="ig-profile-name">${escapeHtml(profile?.nickname || "멤버")}</h2>
+                  ${actionHtml}
+                </div>
+                <span class="profile-mini-status" data-user-id="${escapeHtml(targetId)}">
+                  ${UI.renderStatusPillHtml(targetId, false)}
+                </span>
+              </div>
+              <div class="ig-stats">
+                <span>게시물 <strong>${userPosts.length}</strong></span>
+                <span>사진 <strong>${totalPhotoCount}</strong></span>
+              </div>
+              <div class="ig-bio${bioText ? "" : " is-empty"}">
+                ${bioText ? escapeHtml(bioText) : emptyBioText}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      renderPostTile(post) {
+        const { escapeHtml, formatShortDate, getPostImagePaths } = UTILS;
+        const paths = getPostImagePaths(post);
+        const coverUrl = paths.length > 0 ? STATE.getCachedUrl(paths[0]) : "";
+
+        if (coverUrl) {
+          const multiBadge = paths.length > 1
+            ? `<span class="archive-multi-badge">❐ ${paths.length}</span>`
+            : "";
+
+          return `
+            <button type="button" class="archive-tile" data-open-post="${post.id}" aria-label="게시물 상세 보기">
+              <img src="${escapeHtml(coverUrl)}" alt="게시물 사진" loading="lazy" />
+              ${multiBadge}
+            </button>
+          `;
+        }
+
+        const previewText = post.content?.trim() || "(내용 없음)";
+        return `
+          <button type="button" class="archive-tile is-text" data-open-post="${post.id}" aria-label="글 게시물 상세 보기">
+            <span class="text-tile-body">${escapeHtml(previewText)}</span>
+            <span class="text-tile-meta">${escapeHtml(formatShortDate(post.created_at))}</span>
+          </button>
+        `;
+      },
+
+      renderPostsGrid(targetId) {
+        const { $ } = UTILS;
+        const isMe = Boolean(STATE.currentUser && targetId === STATE.currentUser.id);
+        const userPosts = STATE.getPostsByUser(targetId);
+
+        $("profilePostTitle").textContent = isMe
+          ? "내 게시물"
+          : `${STATE.getDisplayName(targetId)}의 게시물`;
+        $("profilePostCount").textContent = `${userPosts.length}개`;
+
+        if (!userPosts.length) {
+          $("profilePostGrid").innerHTML = isMe
+            ? '<div class="archive-empty">아직 작성한 게시물이 없어요.<br/>피드에 첫 기록을 남겨보세요!</div>'
+            : '<div class="archive-empty">아직 올라온 게시물이 없어요.</div>';
+          return;
+        }
+
+        const tilesHtml = userPosts.map((post) => this.renderPostTile(post)).join("");
+        $("profilePostGrid").innerHTML = `<div class="archive-grid">${tilesHtml}</div>`;
+      },
+
+      openEditModal() {
+        const { $, escapeHtml } = UTILS;
+        if (!STATE.currentUser) return;
+
+        const myId = STATE.currentUser.id;
+        const me = STATE.getProfile(myId);
+        const myUrl = STATE.getAvatarUrl(myId);
+        const myName = STATE.getDisplayName(myId);
+
+        $("myAvatarPreview").innerHTML = myUrl
+          ? `<img src="${escapeHtml(myUrl)}" alt="${escapeHtml(myName)}" />`
+          : escapeHtml(myName.trim().charAt(0) || "?");
+
+        $("nicknameInput").value = me?.nickname || "";
+        $("bioInput").value = me?.bio || "";
+        $("avatarInput").value = "";
+        $("profileMsg").textContent = "";
+        $("removeAvatarBtn").disabled = !me?.avatar_path;
+
+        $("profileEditModal").classList.remove("hidden");
+        UTILS.syncBodyModalLock();
+      },
+
+      closeEditModal() {
+        const { $ } = UTILS;
+        if (STATE.avatarPreviewUrl) {
+          URL.revokeObjectURL(STATE.avatarPreviewUrl);
+          STATE.avatarPreviewUrl = "";
+        }
+        $("profileEditModal").classList.add("hidden");
+        UTILS.syncBodyModalLock();
+      },
+
+      openPostModal(postId) {
+        const { $ } = UTILS;
+        const post = STATE.getPost(postId);
+        if (!post) return;
+
+        STATE.activeModalPostId = postId;
+        $("postDetailBody").innerHTML = UI.renderPostCard(post);
+        $("postDetailModal").classList.remove("hidden");
+        UTILS.syncBodyModalLock();
+      },
+
+      closePostModal() {
+        const { $ } = UTILS;
+        STATE.activeModalPostId = null;
+        $("postDetailModal").classList.add("hidden");
+        $("postDetailBody").innerHTML = "";
+        UTILS.syncBodyModalLock();
+      },
+
+      closeAllModals() {
+        this.closeEditModal();
+        this.closePostModal();
+      }
+    };
+
+    // =========================================================================
+    // 10. UI : 공통 헤더 · 탭 · 피드 렌더링 전담
+    // =========================================================================
+    const UI = {
+      renderAvatarHtml(userId, sizeClass = "avatar-md", clickable = false) {
+        const { escapeHtml } = UTILS;
+        const name = STATE.getDisplayName(userId);
+        const url = STATE.getAvatarUrl(userId);
+        const inner = url
+          ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" />`
+          : escapeHtml(name.trim().charAt(0) || "?");
+
+        if (clickable && userId) {
+          return `<button type="button" class="avatar ${sizeClass} avatar-clickable" data-view-profile="${escapeHtml(userId)}" title="${escapeHtml(name)} 프로필 보기" aria-label="${escapeHtml(name)} 프로필 보기">${inner}</button>`;
+        }
+        return `<span class="avatar ${sizeClass}">${inner}</span>`;
+      },
+
+      renderStatusPillHtml(userId, includeName = false) {
+        const { escapeHtml, formatRelativeTime } = UTILS;
+        const profile = STATE.getProfile(userId);
+        const isOnline = STATE.isUserOnline(userId);
+        const namePrefix = includeName ? `${escapeHtml(profile?.nickname || "상대방")} ` : "";
+        const label = isOnline
+          ? `${namePrefix}접속 중`
+          : includeName
+            ? `${namePrefix}· ${escapeHtml(formatRelativeTime(profile?.last_seen_at))}`
+            : escapeHtml(formatRelativeTime(profile?.last_seen_at));
+
+        return `<span class="status-pill${isOnline ? " is-online" : ""}"><span class="status-dot"></span>${label}</span>`;
+      },
+
+      renderPresenceStatus() {
+        const { $, escapeHtml, formatRelativeTime } = UTILS;
+        const badgeEl = $("partnerStatus");
+
+        if (!STATE.currentUser) {
+          if (badgeEl) badgeEl.classList.add("hidden");
+          return;
+        }
+
+        const partner = STATE.getPartnerProfile();
+        if (badgeEl && partner) {
+          const isOnline = STATE.isUserOnline(partner.id);
+          badgeEl.classList.remove("hidden");
+          badgeEl.classList.toggle("is-online", isOnline);
+          const text = isOnline
+            ? `${escapeHtml(partner.nickname || "상대방")} 접속 중`
+            : `${escapeHtml(partner.nickname || "상대방")} · ${escapeHtml(formatRelativeTime(partner.last_seen_at))}`;
+          badgeEl.innerHTML = `<span class="status-dot"></span>${text}`;
+        } else if (badgeEl) {
+          badgeEl.classList.add("hidden");
+        }
+
+        document.querySelectorAll(".profile-mini-status[data-user-id]").forEach((el) => {
+          const uid = el.getAttribute("data-user-id");
+          if (uid) el.innerHTML = this.renderStatusPillHtml(uid, false);
+        });
+      },
+
+      renderUserHeader() {
+        const { $ } = UTILS;
+        if (!STATE.currentUser) {
+          $("userInfo").textContent = "둘만의 비공개 공간";
+          this.renderPresenceStatus();
+          return;
+        }
+        $("userInfo").textContent = `${STATE.getDisplayName(STATE.currentUser.id)} 님`;
+        this.renderPresenceStatus();
+      },
+
+      switchTab(tabName) {
+        const { $ } = UTILS;
+        STATE.activeTab = tabName;
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
+        });
+        $("feedView").classList.toggle("hidden", tabName !== "feed");
+        $("dmView").classList.toggle("hidden", tabName !== "dm");
+        $("profileView").classList.toggle("hidden", tabName !== "profile");
+
+        if (tabName === "dm") {
+          DM.onTabEnter();
+        } else if (tabName === "profile") {
+          PROFILE.render();
+        }
+      },
+
+      renderAuthView(user) {
+        const { $ } = UTILS;
+        if (user) {
+          $("authCard").classList.add("hidden");
+          $("appArea").classList.remove("hidden");
+          $("mainTabs").classList.remove("hidden");
+          $("logoutBtn").classList.remove("hidden");
+          $("refreshBtn").classList.remove("hidden");
+          this.renderUserHeader();
+        } else {
+          PROFILE.closeAllModals();
+          MEDIA.clearFiles();
+          $("authCard").classList.remove("hidden");
+          $("appArea").classList.add("hidden");
+          $("mainTabs").classList.add("hidden");
+          $("logoutBtn").classList.add("hidden");
+          $("refreshBtn").classList.add("hidden");
+          this.renderUserHeader();
+          $("feedList").innerHTML = "";
+          $("dmList").innerHTML = "";
+        }
+      },
+
+      renderEmptyState() {
+        return '<div class="card empty-state" style="text-align:center; color:#6b7280;">아직 올라온 글이 없어요. 첫 기록을 남겨보세요!</div>';
+      },
+
+      syncLikeButtons(postId) {
+        const likesSet = STATE.likesByPost[postId];
+        const count = likesSet ? likesSet.size : 0;
+        const isLiked = Boolean(STATE.currentUser && likesSet && likesSet.has(STATE.currentUser.id));
+
+        document.querySelectorAll(`.like-btn[data-id="${postId}"]`).forEach((btn) => {
+          btn.classList.toggle("btn-primary", isLiked);
+          btn.classList.toggle("btn-soft", !isLiked);
+          btn.setAttribute("data-liked", isLiked ? "1" : "0");
+          btn.setAttribute("data-count", String(count));
+          btn.textContent = `${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${count}`;
+        });
+      },
+
+      renderPostCard(post) {
+        const { escapeHtml, formatDate, getPostImagePaths } = UTILS;
+        const likesSet = STATE.likesByPost[post.id];
+        const likeCount = likesSet ? likesSet.size : 0;
+        const isLiked = Boolean(STATE.currentUser && likesSet && likesSet.has(STATE.currentUser.id));
+        const isMine = Boolean(STATE.currentUser && post.author_id === STATE.currentUser.id);
+        const comments = STATE.commentsByPost[post.id] || [];
+        const imageUrls = getPostImagePaths(post).map((p) => STATE.getCachedUrl(p)).filter(Boolean);
+
+        const delBtnHtml = isMine
+          ? `<button type="button" class="btn-light btn-sm del-post-btn" data-id="${post.id}">삭제</button>`
+          : "";
+
+        const contentHtml = post.content
+          ? `<div class="post-content">${escapeHtml(post.content)}</div>`
+          : "";
+
+        return `
+          <div class="card" data-post-id="${post.id}">
+            <div class="between">
+              <span class="author-wrap post-meta">
+                ${this.renderAvatarHtml(post.author_id, "avatar-md", true)}
+                <span><strong>${escapeHtml(STATE.getDisplayName(post.author_id))}</strong> · ${escapeHtml(formatDate(post.created_at))}</span>
+              </span>
+              ${delBtnHtml}
+            </div>
+            ${contentHtml}
+            ${MEDIA.renderPostGallery(imageUrls)}
+            <div class="row">
+              <button type="button" class="${isLiked ? "btn-primary" : "btn-soft"} btn-sm like-btn" data-id="${post.id}" data-liked="${isLiked ? "1" : "0"}" data-count="${likeCount}">
+                ${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${likeCount}
+              </button>
+            </div>
+            ${COMMENTS.renderSection(post.id, comments)}
+          </div>
+        `;
+      },
+
+      async loadFeed(showToastOnDone = false) {
+        const { $, showToast, getPostImagePaths } = UTILS;
+        const reqId = ++STATE.feedRequestId;
+        const refreshBtn = $("refreshBtn");
+        if (refreshBtn) refreshBtn.disabled = true;
+        $("postMsg").textContent = "불러오는 중...";
+
+        const [profilesRes, postsRes, commentsRes, likesRes] = await Promise.all([
+          API.fetchProfiles(),
+          API.fetchPosts(),
+          API.fetchComments(),
+          API.fetchLikes()
+        ]);
+
+        if (reqId !== STATE.feedRequestId) return;
+        if (refreshBtn) refreshBtn.disabled = false;
+
+        if (!profilesRes.error && profilesRes.data) {
+          STATE.setProfiles(profilesRes.data);
+          this.renderUserHeader();
+        }
+
+        if (postsRes.error) {
+          $("postMsg").textContent = "";
+          showToast(`피드 불러오기 실패: ${postsRes.error.message}`, true);
+          return;
+        }
+
+        const commentsByPost = {};
+        if (!commentsRes.error && commentsRes.data) {
+          commentsRes.data.forEach((c) => {
+            if (!commentsByPost[c.post_id]) commentsByPost[c.post_id] = [];
+            commentsByPost[c.post_id].push(c);
+          });
+        }
+
+        const likesByPost = {};
+        if (!likesRes.error && likesRes.data) {
+          likesRes.data.forEach((l) => {
+            if (!likesByPost[l.post_id]) likesByPost[l.post_id] = new Set();
+            likesByPost[l.post_id].add(l.user_id);
+          });
+        }
+
+        STATE.posts = postsRes.data || [];
+        STATE.commentsByPost = commentsByPost;
+        STATE.likesByPost = likesByPost;
+
+        const avatarPaths = Object.values(STATE.profiles).map((p) => p.avatar_path).filter(Boolean);
+        const postImagePaths = STATE.posts.flatMap((p) => getPostImagePaths(p));
+        await API.getPhotoUrlsBatch([...avatarPaths, ...postImagePaths]);
+
+        if (reqId !== STATE.feedRequestId) return;
+
+        $("postMsg").textContent = "";
+
+        if (!STATE.posts.length) {
+          $("feedList").innerHTML = this.renderEmptyState();
+        } else {
+          $("feedList").innerHTML = STATE.posts.map((post) => this.renderPostCard(post)).join("");
+        }
+
+        DM.renderHeader();
+        if (STATE.activeTab === "dm") {
+          DM.renderMessages("preserve");
+        } else if (STATE.activeTab === "profile") {
+          PROFILE.render();
+        }
+
+        if (STATE.activeModalPostId) {
+          const updatedPost = STATE.getPost(STATE.activeModalPostId);
+          if (updatedPost) {
+            $("postDetailBody").innerHTML = this.renderPostCard(updatedPost);
+          } else {
+            PROFILE.closePostModal();
+          }
+        }
+
+        if (showToastOnDone) showToast("새로고침 완료!");
+      }
+    };
+
+    // =========================================================================
+    // 11. AUTH : 데드락 없는 단일 세션 흐름
+    // =========================================================================
+    const AUTH = {
+      handleSessionChange(user) {
+        const prevId = STATE.currentUser?.id || null;
+        const nextId = user?.id || null;
+
+        STATE.currentUser = user || null;
+        UI.renderAuthView(STATE.currentUser);
+
+        if (nextId && nextId !== prevId) {
+          STATE.viewingProfileId = nextId;
+          setTimeout(() => {
+            UI.loadFeed(false);
+            PRESENCE.start(nextId);
+            DM.start(nextId);
+          }, 0);
+        } else if (!nextId) {
+          PRESENCE.stop();
+          DM.stop();
+          STATE.clearCache();
+        }
+      },
+
+      initAuthListener() {
+        sb.auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_OUT") {
+            this.handleSessionChange(null);
+            return;
+          }
+          if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+            this.handleSessionChange(session?.user || null);
+          }
+        });
+      }
+    };
+
+    // =========================================================================
+    // 12. APP : 이벤트 바인딩 및 앱 시작
+    // =========================================================================
+    const APP = {
+      async handlePostContainerClick(e) {
+        const { $, showToast, getPostImagePaths } = UTILS;
+
+        const profileAvatarBtn = e.target.closest("[data-view-profile]");
+        if (profileAvatarBtn && STATE.currentUser) {
+          const targetUserId = profileAvatarBtn.getAttribute("data-view-profile");
+          if (targetUserId) PROFILE.openUserProfile(targetUserId);
+          return;
+        }
+
+        if (MEDIA.handleCarouselClick(e)) return;
+
+        const likeBtn = e.target.closest(".like-btn");
+        if (likeBtn && STATE.currentUser) {
+          if (likeBtn.disabled) return;
+          const postId = Number(likeBtn.getAttribute("data-id"));
+          const uid = STATE.currentUser.id;
+          if (!STATE.likesByPost[postId]) STATE.likesByPost[postId] = new Set();
+
+          const prevLiked = STATE.likesByPost[postId].has(uid);
+          const nextLiked = !prevLiked;
+
+          if (nextLiked) STATE.likesByPost[postId].add(uid);
+          else STATE.likesByPost[postId].delete(uid);
+
+          document.querySelectorAll(`.like-btn[data-id="${postId}"]`).forEach((b) => (b.disabled = true));
+          UI.syncLikeButtons(postId);
+
+          const res = await API.toggleLike(postId, uid, nextLiked);
+          document.querySelectorAll(`.like-btn[data-id="${postId}"]`).forEach((b) => (b.disabled = false));
+
+          if (res.error) {
+            if (prevLiked) STATE.likesByPost[postId].add(uid);
+            else STATE.likesByPost[postId].delete(uid);
+            UI.syncLikeButtons(postId);
+            showToast("좋아요 처리에 실패했습니다.", true);
+          }
+          return;
+        }
+
+        const delBtn = e.target.closest(".del-post-btn");
+        if (delBtn && STATE.currentUser) {
+          if (!confirm("이 글을 삭제할까요?")) return;
+          delBtn.disabled = true;
+          const postId = Number(delBtn.getAttribute("data-id"));
+          const post = STATE.getPost(postId);
+          const paths = getPostImagePaths(post);
+
+          if (paths.length > 0) {
+            const rmRes = await API.removePhotos(paths);
+            if (rmRes.error) {
+              delBtn.disabled = false;
+              showToast("사진 삭제에 실패했습니다.", true);
+              return;
+            }
+          }
+
+          const delRes = await API.deletePost(postId);
+          if (delRes.error) {
+            delBtn.disabled = false;
+            showToast("글 삭제에 실패했습니다.", true);
+            return;
+          }
+
+          STATE.removePost(postId);
+          $("feedList").querySelector(`.card[data-post-id="${postId}"]`)?.remove();
+          if (!$("feedList").querySelector(".card")) {
+            $("feedList").innerHTML = UI.renderEmptyState();
+          }
+
+          if (STATE.activeModalPostId === postId) {
+            PROFILE.closePostModal();
+          }
+          if (STATE.activeTab === "profile") {
+            PROFILE.render();
+          }
+          showToast("글을 삭제했습니다.");
+          return;
+        }
+
+        await COMMENTS.handleClick(e);
+      },
+
+      bindEvents() {
+        const { $, showToast } = UTILS;
+
+        // 탭 전환 (프로필 탭 직접 클릭 시 항상 내 프로필로 복귀)
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tab = btn.getAttribute("data-tab");
+            if (tab === "profile" && STATE.currentUser) {
+              STATE.viewingProfileId = STATE.currentUser.id;
+            }
+            UI.switchTab(tab);
+          });
+        });
+
+        // 로그인
+        $("loginForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          $("loginBtn").disabled = true;
+          $("authMsg").textContent = "로그인 중...";
+
+          const email = $("emailInput").value.trim();
+          const password = $("passwordInput").value;
+          const res = await API.signIn(email, password);
+
+          $("loginBtn").disabled = false;
+          if (res.error) {
+            $("authMsg").textContent = `로그인 실패: ${res.error.message}`;
+            return;
+          }
+          $("authMsg").textContent = "";
+          $("passwordInput").value = "";
+        });
+
+        // 로그아웃
+        $("logoutBtn").addEventListener("click", async () => {
+          await PRESENCE.pingLastSeen();
+          PRESENCE.stop();
+          DM.stop();
+          const res = await API.signOut();
+          if (res.error) {
+            showToast(`로그아웃 실패: ${res.error.message}`, true);
+          }
+        });
+
+        // 새로고침 (피드 + Love Whisper 동시 최신화)
+        $("refreshBtn").addEventListener("click", async () => {
+          if (!STATE.currentUser) return;
+          await Promise.all([
+            UI.loadFeed(false),
+            DM.loadMessages({ appendOlder: false })
+          ]);
+          showToast("새로고침 완료!");
+        });
+
+        // Love Whisper (DM) 이벤트
+        $("dmPhotoBtn").addEventListener("click", () => {
+          $("dmPhotoInput").click();
+        });
+        $("dmPhotoInput").addEventListener("change", () => {
+          const file = $("dmPhotoInput").files[0];
+          if (file) DM.setPendingPhoto(file);
+          $("dmPhotoInput").value = "";
+        });
+        $("dmInput").addEventListener("input", () => {
+          const el = $("dmInput");
+          el.style.height = "auto";
+          el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+        });
+        $("dmInput").addEventListener("keydown", (e) => {
+          const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+          if (!isTouch && e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+            e.preventDefault();
+            $("dmForm").requestSubmit();
+          }
+        });
+        $("dmForm").addEventListener("submit", (e) => DM.handleSubmit(e));
+        $("dmView").addEventListener("click", (e) => DM.handleClick(e));
+
+        // 다중 사진 선택 및 미리보기 제거
+        $("addPhotoBtn").addEventListener("click", () => {
+          $("photoInput").click();
+        });
+        $("photoInput").addEventListener("change", () => {
+          MEDIA.addFiles($("photoInput").files);
+          $("photoInput").value = "";
+        });
+        $("photoPreviewList").addEventListener("click", (e) => {
+          const removeBtn = e.target.closest("[data-remove-photo]");
+          if (removeBtn) {
+            MEDIA.removeFile(removeBtn.getAttribute("data-remove-photo"));
+          }
+        });
+
+        // 글 작성 (다중 사진 지원)
+        $("postForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (!STATE.currentUser) return;
+
+          const content = $("postContent").value.trim();
+          const files = STATE.pendingFiles.map((item) => item.file);
+          if (!content && !files.length) {
+            showToast("글이나 사진 중 하나는 넣어주세요.", true);
+            return;
+          }
+
+          $("postBtn").disabled = true;
+          $("postMsg").textContent = files.length
+            ? `사진 ${files.length}장 최적화 및 업로드 중...`
+            : "저장 중...";
+
+          let imagePaths = [];
+          if (files.length > 0) {
+            const upRes = await API.uploadPhotosBatch(STATE.currentUser.id, files);
+            if (upRes.error) {
+              $("postBtn").disabled = false;
+              $("postMsg").textContent = "";
+              showToast(`사진 업로드 실패: ${upRes.error.message}`, true);
+              return;
+            }
+            imagePaths = upRes.imagePaths;
+          }
+
+          const insRes = await API.createPost({
+            author_id: STATE.currentUser.id,
+            content,
+            image_paths: imagePaths
+          });
+
+          $("postBtn").disabled = false;
+          $("postMsg").textContent = "";
+
+          if (insRes.error) {
+            if (imagePaths.length > 0) await API.removePhotos(imagePaths);
+            showToast(`글 저장 실패: ${insRes.error.message}`, true);
+            return;
+          }
+
+          $("postContent").value = "";
+          MEDIA.clearFiles();
+          showToast("게시글이 등록되었습니다!");
+          await UI.loadFeed(false);
+        });
+
+        // 프로필 화면 클릭 (⚙️ 수정 / ← 내 프로필 / 게시물 타일 클릭)
+        $("profileView").addEventListener("click", (e) => {
+          if (e.target.closest("#openProfileEditBtn")) {
+            PROFILE.openEditModal();
+            return;
+          }
+          if (e.target.closest(".back-my-profile-btn") && STATE.currentUser) {
+            PROFILE.openUserProfile(STATE.currentUser.id);
+            return;
+          }
+          const tile = e.target.closest("[data-open-post]");
+          if (tile) {
+            const postId = Number(tile.getAttribute("data-open-post"));
+            if (postId) PROFILE.openPostModal(postId);
+          }
+        });
+
+        // 모달 닫기 (닫기 버튼 / 배경 클릭 / ESC)
+        $("closeProfileEditBtn").addEventListener("click", () => PROFILE.closeEditModal());
+        $("closePostDetailBtn").addEventListener("click", () => PROFILE.closePostModal());
+
+        $("profileEditModal").addEventListener("click", (e) => {
+          if (e.target === $("profileEditModal")) PROFILE.closeEditModal();
+        });
+        $("postDetailModal").addEventListener("click", (e) => {
+          if (e.target === $("postDetailModal")) PROFILE.closePostModal();
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") PROFILE.closeAllModals();
+        });
+
+        // 프로필 사진 미리보기
+        $("avatarInput").addEventListener("change", () => {
+          const file = $("avatarInput").files[0];
+          if (!file) return;
+          if (STATE.avatarPreviewUrl) URL.revokeObjectURL(STATE.avatarPreviewUrl);
+          STATE.avatarPreviewUrl = URL.createObjectURL(file);
+          $("myAvatarPreview").innerHTML = `<img src="${STATE.avatarPreviewUrl}" alt="미리보기" />`;
+        });
+
+        // 프로필 저장
+        $("profileForm").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (!STATE.currentUser) return;
+
+          const myId = STATE.currentUser.id;
+          const nickname = $("nicknameInput").value.trim();
+          const bio = $("bioInput").value.trim();
+          const file = $("avatarInput").files[0];
+
+          if (!nickname) {
+            showToast("닉네임을 입력해 주세요.", true);
+            return;
+          }
+
+          $("saveProfileBtn").disabled = true;
+          $("profileMsg").textContent = file ? "프로필 사진 업로드 중..." : "저장 중...";
+
+          const prevAvatarPath = STATE.getProfile(myId)?.avatar_path || null;
+          let nextAvatarPath = prevAvatarPath;
+
+          if (file) {
+            const upRes = await API.uploadAvatar(myId, file);
+            if (upRes.error) {
+              $("saveProfileBtn").disabled = false;
+              $("profileMsg").textContent = "";
+              showToast(`사진 업로드 실패: ${upRes.error.message}`, true);
+              return;
+            }
+            nextAvatarPath = upRes.imagePath;
+          }
+
+          const res = await API.updateProfile(myId, {
+            nickname,
+            bio,
+            avatar_path: nextAvatarPath
+          });
+
+          $("saveProfileBtn").disabled = false;
+          $("profileMsg").textContent = "";
+
+          if (res.error || !res.data) {
+            showToast(`프로필 저장 실패: ${res.error?.message || "오류"}`, true);
+            return;
+          }
+
+          if (file && prevAvatarPath && prevAvatarPath !== nextAvatarPath) {
+            await API.removePhotos([prevAvatarPath]);
+          }
+
+          PROFILE.closeEditModal();
+          showToast("프로필이 저장되었습니다!");
+          await UI.loadFeed(false);
+        });
+
+        // 프로필 사진 지우기
+        $("removeAvatarBtn").addEventListener("click", async () => {
+          if (!STATE.currentUser) return;
+          const myId = STATE.currentUser.id;
+          const prevPath = STATE.getProfile(myId)?.avatar_path;
+          if (!prevPath) return;
+          if (!confirm("프로필 사진을 지울까요?")) return;
+
+          $("removeAvatarBtn").disabled = true;
+          const res = await API.updateProfile(myId, { avatar_path: null });
+          if (res.error) {
+            $("removeAvatarBtn").disabled = false;
+            showToast("사진 삭제에 실패했습니다.", true);
+            return;
+          }
+          await API.removePhotos([prevPath]);
+          PROFILE.closeEditModal();
+          showToast("프로필 사진을 지웠습니다.");
+          await UI.loadFeed(false);
+        });
+
+        // 피드 & 상세 모달 공통 인터랙션 (프로필 이동 / 캐러셀 / 좋아요 / 글 삭제 / 댓글·대댓글)
+        [$("feedList"), $("postDetailBody")].forEach((container) => {
+          container.addEventListener("click", (e) => this.handlePostContainerClick(e));
+          container.addEventListener("submit", (e) => COMMENTS.handleSubmit(e));
+          container.addEventListener(
+            "scroll",
+            (e) => {
+              if (e.target.classList && e.target.classList.contains("carousel-track")) {
+                MEDIA.updateCarouselIndicators(e.target);
+              }
+            },
+            true
+          );
+        });
+      },
+
+      init() {
+        if (!window.supabase) {
+          UTILS.$("authMsg").textContent = "네트워크 오류로 앱을 불러오지 못했습니다. 새로고침해 주세요.";
+          return;
+        }
+        sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+          auth: {
+            storage: window.localStorage,
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false
+          }
+        });
+        this.bindEvents();
+        AUTH.initAuthListener();
+      }
+    };
+
+    APP.init();
   </script>
 </body>
 </html>
