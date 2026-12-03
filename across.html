@@ -180,11 +180,12 @@
     }
     .icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
 
-    /* === 7. 아바타 & 인스타형 프로필 / 아카이브 === */
+    /* === 7. 아바타 & 인스타형 프로필 / 게시물 그리드 === */
     .avatar {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      padding: 0;
       border-radius: 50%;
       background: var(--accent-soft);
       color: var(--accent);
@@ -198,6 +199,14 @@
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+    .avatar-clickable {
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .avatar-clickable:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 0 2px var(--accent-soft);
     }
     .avatar-sm { width: 22px; height: 22px; font-size: 0.72rem; }
     .avatar-md { width: 32px; height: 32px; font-size: 0.85rem; }
@@ -215,6 +224,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .ig-profile-name-wrap {
       display: flex;
@@ -275,6 +285,39 @@
       transition: transform 0.2s ease;
     }
     .archive-tile:hover img { transform: scale(1.03); }
+    .archive-tile.is-text {
+      background: linear-gradient(145deg, #fff5f7 0%, #ffe4e6 100%);
+      border: 1px solid var(--border);
+      padding: 10px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .archive-tile.is-text:hover {
+      transform: translateY(-1px);
+      border-color: #fda4af;
+    }
+    .text-tile-body {
+      font-size: 0.78rem;
+      line-height: 1.42;
+      font-weight: 500;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+    }
+    .text-tile-meta {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--comment-author);
+      opacity: 0.78;
+      margin-top: 4px;
+    }
     .archive-multi-badge {
       position: absolute;
       top: 6px;
@@ -626,16 +669,16 @@
         <div id="feedList"></div>
       </section>
 
-      <!-- 프로필 뷰 (인스타형 내 프로필 + 사진 아카이브) -->
+      <!-- 프로필 뷰 (인스타형 프로필 + 전체 게시물 그리드) -->
       <section id="profileView" class="hidden">
-        <div id="myProfileCard" class="card"></div>
+        <div id="profileHeaderCard" class="card"></div>
 
         <div class="card">
           <div class="archive-head">
-            <h2>내 게시물 아카이브</h2>
-            <span id="profileArchiveCount" class="sub"></span>
+            <h2 id="profilePostTitle">내 게시물</h2>
+            <span id="profilePostCount" class="sub"></span>
           </div>
-          <div id="profileArchiveGrid"></div>
+          <div id="profilePostGrid"></div>
         </div>
       </section>
     </main>
@@ -673,7 +716,7 @@
     </div>
   </div>
 
-  <!-- 아카이브 게시물 상세 모달 -->
+  <!-- 게시물 상세 모달 -->
   <div id="postDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="postDetailTitle">
     <div class="modal-dialog">
       <div class="modal-header">
@@ -714,13 +757,14 @@
     const STATE = {
       currentUser: null,
       activeTab: "feed",
-      profiles: {},          // { [userId]: profile }
-      posts: [],             // 최신순 게시물 배열
-      commentsByPost: {},    // { [postId]: comment[] }
-      likesByPost: {},       // { [postId]: Set<userId> }
+      viewingProfileId: null, // null이면 내 프로필, 상대 UUID면 상대 프로필
+      profiles: {},           // { [userId]: profile }
+      posts: [],              // 최신순 게시물 배열
+      commentsByPost: {},     // { [postId]: comment[] }
+      likesByPost: {},        // { [postId]: Set<userId> }
       onlineUserIds: new Set(),
-      signedUrlCache: {},    // { [path]: { url, expiresAt } }
-      pendingFiles: [],      // [{ id, file, previewUrl }]
+      signedUrlCache: {},     // { [path]: { url, expiresAt } }
+      pendingFiles: [],       // [{ id, file, previewUrl }]
       avatarPreviewUrl: "",
       activeModalPostId: null,
       feedRequestId: 0,
@@ -736,6 +780,10 @@
 
       getProfile(userId) {
         return this.profiles[userId] || null;
+      },
+
+      getActiveProfileId() {
+        return this.viewingProfileId || this.currentUser?.id || null;
       },
 
       getPartnerProfile() {
@@ -756,13 +804,9 @@
         return this.posts.find((p) => p.id === postId) || null;
       },
 
-      getMyPosts() {
-        if (!this.currentUser) return [];
-        return this.posts.filter((p) => p.author_id === this.currentUser.id);
-      },
-
-      getMyPhotoPosts() {
-        return this.getMyPosts().filter((p) => UTILS.getPostImagePaths(p).length > 0);
+      getPostsByUser(userId) {
+        if (!userId) return [];
+        return this.posts.filter((p) => p.author_id === userId);
       },
 
       removePost(postId) {
@@ -803,6 +847,7 @@
         this.commentsByPost = {};
         this.likesByPost = {};
         this.onlineUserIds.clear();
+        this.viewingProfileId = null;
         this.activeModalPostId = null;
       }
     };
@@ -850,6 +895,17 @@
           });
         } catch (e) {
           return iso;
+        }
+      },
+
+      formatShortDate(iso) {
+        try {
+          return new Date(iso).toLocaleDateString("ko-KR", {
+            month: "short",
+            day: "numeric"
+          });
+        } catch (e) {
+          return "";
         }
       },
 
@@ -1294,7 +1350,7 @@
           <div class="comment-item${isReply ? " is-reply" : ""}" data-comment-id="${comment.id}">
             <div class="comment-head">
               <div class="comment-author">
-                ${UI.renderAvatarHtml(comment.author_id, "avatar-sm")}
+                ${UI.renderAvatarHtml(comment.author_id, "avatar-sm", true)}
                 <span>${escapeHtml(name)} · ${escapeHtml(formatDate(comment.created_at))}</span>
               </div>
               <div class="comment-actions">
@@ -1622,79 +1678,111 @@
     };
 
     // =========================================================================
-    // 8. PROFILE : 인스타형 내 프로필 · 사진 아카이브 · 모달 전담
+    // 8. PROFILE : 인스타형 내/상대 프로필 · 전체 게시물 그리드 · 모달 전담
     // =========================================================================
     const PROFILE = {
-      render() {
-        if (!STATE.currentUser) return;
-        this.renderMyHeader();
-        this.renderArchive();
+      openUserProfile(userId) {
+        if (!STATE.currentUser || !userId) return;
+        this.closePostModal();
+        STATE.viewingProfileId = userId;
+        UI.switchTab("profile");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       },
 
-      renderMyHeader() {
-        const { $, escapeHtml } = UTILS;
-        const myId = STATE.currentUser.id;
-        const me = STATE.getProfile(myId);
-        const myPosts = STATE.getMyPosts();
-        const myPhotoPosts = STATE.getMyPhotoPosts();
-        const totalPhotoCount = myPhotoPosts.reduce((sum, p) => sum + UTILS.getPostImagePaths(p).length, 0);
-        const bioText = me?.bio?.trim() || "";
+      render() {
+        const targetId = STATE.getActiveProfileId();
+        if (!targetId) return;
+        this.renderHeader(targetId);
+        this.renderPostsGrid(targetId);
+      },
 
-        $("myProfileCard").innerHTML = `
+      renderHeader(targetId) {
+        const { $, escapeHtml } = UTILS;
+        const isMe = Boolean(STATE.currentUser && targetId === STATE.currentUser.id);
+        const profile = STATE.getProfile(targetId);
+        const userPosts = STATE.getPostsByUser(targetId);
+        const totalPhotoCount = userPosts.reduce((sum, p) => sum + UTILS.getPostImagePaths(p).length, 0);
+        const bioText = profile?.bio?.trim() || "";
+
+        const actionHtml = isMe
+          ? `<button type="button" id="openProfileEditBtn" class="icon-btn" title="내 프로필 수정" aria-label="내 프로필 수정">⚙️</button>`
+          : `<button type="button" class="btn-soft btn-sm back-my-profile-btn">← 내 프로필</button>`;
+
+        const emptyBioText = isMe
+          ? "톱니바퀴(⚙️)를 눌러 상태메시지를 적어보세요"
+          : "상태메시지가 없어요";
+
+        $("profileHeaderCard").innerHTML = `
           <div class="ig-profile">
-            ${UI.renderAvatarHtml(myId, "avatar-xl")}
+            ${UI.renderAvatarHtml(targetId, "avatar-xl", false)}
             <div class="ig-profile-info">
               <div class="ig-profile-top">
                 <div class="ig-profile-name-wrap">
-                  <h2 class="ig-profile-name">${escapeHtml(me?.nickname || "멤버")}</h2>
-                  <button type="button" id="openProfileEditBtn" class="icon-btn" title="내 프로필 수정" aria-label="내 프로필 수정">⚙️</button>
+                  <h2 class="ig-profile-name">${escapeHtml(profile?.nickname || "멤버")}</h2>
+                  ${actionHtml}
                 </div>
-                <span class="profile-mini-status" data-user-id="${escapeHtml(myId)}">
-                  ${UI.renderStatusPillHtml(myId, false)}
+                <span class="profile-mini-status" data-user-id="${escapeHtml(targetId)}">
+                  ${UI.renderStatusPillHtml(targetId, false)}
                 </span>
               </div>
               <div class="ig-stats">
-                <span>게시물 <strong>${myPosts.length}</strong></span>
+                <span>게시물 <strong>${userPosts.length}</strong></span>
                 <span>사진 <strong>${totalPhotoCount}</strong></span>
               </div>
               <div class="ig-bio${bioText ? "" : " is-empty"}">
-                ${bioText ? escapeHtml(bioText) : "톱니바퀴(⚙️)를 눌러 상태메시지를 적어보세요"}
+                ${bioText ? escapeHtml(bioText) : emptyBioText}
               </div>
             </div>
           </div>
         `;
       },
 
-      renderArchive() {
-        const { $, escapeHtml } = UTILS;
-        const photoPosts = STATE.getMyPhotoPosts();
-        $("profileArchiveCount").textContent = `${photoPosts.length}개`;
+      renderPostTile(post) {
+        const { escapeHtml, formatShortDate, getPostImagePaths } = UTILS;
+        const paths = getPostImagePaths(post);
+        const coverUrl = paths.length > 0 ? STATE.getCachedUrl(paths[0]) : "";
 
-        if (!photoPosts.length) {
-          $("profileArchiveGrid").innerHTML =
-            '<div class="archive-empty">아직 사진이 포함된 게시물이 없어요.<br/>피드에 사진을 올려 아카이브를 채워보세요!</div>';
+        if (coverUrl) {
+          const multiBadge = paths.length > 1
+            ? `<span class="archive-multi-badge">❐ ${paths.length}</span>`
+            : "";
+
+          return `
+            <button type="button" class="archive-tile" data-open-post="${post.id}" aria-label="게시물 상세 보기">
+              <img src="${escapeHtml(coverUrl)}" alt="게시물 사진" loading="lazy" />
+              ${multiBadge}
+            </button>
+          `;
+        }
+
+        const previewText = post.content?.trim() || "(내용 없음)";
+        return `
+          <button type="button" class="archive-tile is-text" data-open-post="${post.id}" aria-label="글 게시물 상세 보기">
+            <span class="text-tile-body">${escapeHtml(previewText)}</span>
+            <span class="text-tile-meta">${escapeHtml(formatShortDate(post.created_at))}</span>
+          </button>
+        `;
+      },
+
+      renderPostsGrid(targetId) {
+        const { $ } = UTILS;
+        const isMe = Boolean(STATE.currentUser && targetId === STATE.currentUser.id);
+        const userPosts = STATE.getPostsByUser(targetId);
+
+        $("profilePostTitle").textContent = isMe
+          ? "내 게시물"
+          : `${STATE.getDisplayName(targetId)}의 게시물`;
+        $("profilePostCount").textContent = `${userPosts.length}개`;
+
+        if (!userPosts.length) {
+          $("profilePostGrid").innerHTML = isMe
+            ? '<div class="archive-empty">아직 작성한 게시물이 없어요.<br/>피드에 첫 기록을 남겨보세요!</div>'
+            : '<div class="archive-empty">아직 올라온 게시물이 없어요.</div>';
           return;
         }
 
-        const tilesHtml = photoPosts
-          .map((post) => {
-            const paths = UTILS.getPostImagePaths(post);
-            const coverUrl = STATE.getCachedUrl(paths[0]);
-            if (!coverUrl) return "";
-            const multiBadge = paths.length > 1
-              ? `<span class="archive-multi-badge">❐ ${paths.length}</span>`
-              : "";
-
-            return `
-              <button type="button" class="archive-tile" data-open-post="${post.id}" aria-label="게시물 상세 보기">
-                <img src="${escapeHtml(coverUrl)}" alt="내 게시물 사진" loading="lazy" />
-                ${multiBadge}
-              </button>
-            `;
-          })
-          .join("");
-
-        $("profileArchiveGrid").innerHTML = `<div class="archive-grid">${tilesHtml}</div>`;
+        const tilesHtml = userPosts.map((post) => this.renderPostTile(post)).join("");
+        $("profilePostGrid").innerHTML = `<div class="archive-grid">${tilesHtml}</div>`;
       },
 
       openEditModal() {
@@ -1759,15 +1847,18 @@
     // 9. UI : 공통 헤더 · 탭 · 피드 렌더링 전담
     // =========================================================================
     const UI = {
-      renderAvatarHtml(userId, sizeClass = "avatar-md") {
+      renderAvatarHtml(userId, sizeClass = "avatar-md", clickable = false) {
         const { escapeHtml } = UTILS;
         const name = STATE.getDisplayName(userId);
         const url = STATE.getAvatarUrl(userId);
-        if (url) {
-          return `<span class="avatar ${sizeClass}"><img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" /></span>`;
+        const inner = url
+          ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" />`
+          : escapeHtml(name.trim().charAt(0) || "?");
+
+        if (clickable && userId) {
+          return `<button type="button" class="avatar ${sizeClass} avatar-clickable" data-view-profile="${escapeHtml(userId)}" title="${escapeHtml(name)} 프로필 보기" aria-label="${escapeHtml(name)} 프로필 보기">${inner}</button>`;
         }
-        const initial = name.trim().charAt(0) || "?";
-        return `<span class="avatar ${sizeClass}">${escapeHtml(initial)}</span>`;
+        return `<span class="avatar ${sizeClass}">${inner}</span>`;
       },
 
       renderStatusPillHtml(userId, includeName = false) {
@@ -1897,7 +1988,7 @@
           <div class="card" data-post-id="${post.id}">
             <div class="between">
               <span class="author-wrap post-meta">
-                ${this.renderAvatarHtml(post.author_id, "avatar-md")}
+                ${this.renderAvatarHtml(post.author_id, "avatar-md", true)}
                 <span><strong>${escapeHtml(STATE.getDisplayName(post.author_id))}</strong> · ${escapeHtml(formatDate(post.created_at))}</span>
               </span>
               ${delBtnHtml}
@@ -2005,6 +2096,7 @@
         UI.renderAuthView(STATE.currentUser);
 
         if (nextId && nextId !== prevId) {
+          STATE.viewingProfileId = nextId;
           setTimeout(() => {
             UI.loadFeed(false);
             PRESENCE.start(nextId);
@@ -2034,6 +2126,13 @@
     const APP = {
       async handlePostContainerClick(e) {
         const { $, showToast, getPostImagePaths } = UTILS;
+
+        const profileAvatarBtn = e.target.closest("[data-view-profile]");
+        if (profileAvatarBtn && STATE.currentUser) {
+          const targetUserId = profileAvatarBtn.getAttribute("data-view-profile");
+          if (targetUserId) PROFILE.openUserProfile(targetUserId);
+          return;
+        }
 
         if (MEDIA.handleCarouselClick(e)) return;
 
@@ -2111,10 +2210,14 @@
       bindEvents() {
         const { $, showToast } = UTILS;
 
-        // 탭 전환
+        // 탭 전환 (프로필 탭 직접 클릭 시 항상 내 프로필로 복귀)
         document.querySelectorAll(".tab-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
-            UI.switchTab(btn.getAttribute("data-tab"));
+            const tab = btn.getAttribute("data-tab");
+            if (tab === "profile" && STATE.currentUser) {
+              STATE.viewingProfileId = STATE.currentUser.id;
+            }
+            UI.switchTab(tab);
           });
         });
 
@@ -2218,10 +2321,14 @@
           await UI.loadFeed(false);
         });
 
-        // 프로필 화면 클릭 (⚙️ 수정 모달 열기 / 아카이브 사진 클릭)
+        // 프로필 화면 클릭 (⚙️ 수정 / ← 내 프로필 / 게시물 타일 클릭)
         $("profileView").addEventListener("click", (e) => {
           if (e.target.closest("#openProfileEditBtn")) {
             PROFILE.openEditModal();
+            return;
+          }
+          if (e.target.closest(".back-my-profile-btn") && STATE.currentUser) {
+            PROFILE.openUserProfile(STATE.currentUser.id);
             return;
           }
           const tile = e.target.closest("[data-open-post]");
@@ -2331,7 +2438,7 @@
           await UI.loadFeed(false);
         });
 
-        // 피드 & 상세 모달 공통 인터랙션 (캐러셀 / 좋아요 / 글 삭제 / 댓글·대댓글)
+        // 피드 & 상세 모달 공통 인터랙션 (프로필 이동 / 캐러셀 / 좋아요 / 글 삭제 / 댓글·대댓글)
         [$("feedList"), $("postDetailBody")].forEach((container) => {
           container.addEventListener("click", (e) => this.handlePostContainerClick(e));
           container.addEventListener("submit", (e) => COMMENTS.handleSubmit(e));
