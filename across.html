@@ -193,13 +193,9 @@
       SUPABASE_KEY: "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r",
       PHOTO_BUCKET: "photos",
       SIGNED_URL_TTL: 3600,
-      CACHE_MARGIN_MS: 5 * 60 * 1000, // 만료 5분 전 갱신
+      CACHE_MARGIN_MS: 5 * 60 * 1000,
       IMAGE_MAX_WIDTH: 1400,
-      IMAGE_QUALITY: 0.82,
-      NICKNAMES: {
-        "akw2002@naver.com": "귱",
-        "gayeon0214@naver.com": "욤꿀"
-      }
+      IMAGE_QUALITY: 0.82
     };
 
     let sb = null;
@@ -209,12 +205,21 @@
     // =========================================================================
     const STATE = {
       currentUser: null,
+      profiles: {},       // { [userId]: { id, nickname, avatar_path, bio, last_seen_at } }
       signedUrlCache: {}, // { [path]: { url, expiresAt } }
       feedRequestId: 0,
       toastTimer: null,
 
-      getDisplayName(email) {
-        return CONFIG.NICKNAMES[email] || email;
+      setProfiles(list) {
+        const map = {};
+        (list || []).forEach((p) => {
+          map[p.id] = p;
+        });
+        this.profiles = map;
+      },
+
+      getDisplayName(userId) {
+        return this.profiles[userId]?.nickname || "멤버";
       },
 
       getCachedUrl(path) {
@@ -236,6 +241,7 @@
 
       clearCache() {
         this.signedUrlCache = {};
+        this.profiles = {};
       }
     };
 
@@ -343,11 +349,17 @@
         return sb.auth.signOut();
       },
 
+      fetchProfiles() {
+        return sb.from("profiles").select("*");
+      },
       fetchPosts() {
         return sb.from("posts").select("*").order("created_at", { ascending: false });
       },
       fetchComments() {
         return sb.from("comments").select("*").order("created_at", { ascending: true });
+      },
+      fetchLikes() {
+        return sb.from("likes").select("post_id, user_id");
       },
 
       async uploadPhoto(userId, rawFile) {
@@ -390,9 +402,9 @@
         return result;
       },
 
-      createPost({ author_email, content, image_path }) {
+      createPost({ author_id, content, image_path }) {
         return sb.from("posts").insert({
-          author_email,
+          author_id,
           content,
           image_path,
           liked_by: []
@@ -403,23 +415,17 @@
         return sb.from("posts").delete().eq("id", postId);
       },
 
-      async toggleLike(postId, userEmail) {
-        const curRes = await sb.from("posts").select("liked_by").eq("id", postId).single();
-        if (curRes.error || !curRes.data) return { error: curRes.error || new Error("글을 찾을 수 없습니다.") };
-
-        const arr = Array.isArray(curRes.data.liked_by) ? [...curRes.data.liked_by] : [];
-        const idx = arr.indexOf(userEmail);
-        if (idx === -1) arr.push(userEmail);
-        else arr.splice(idx, 1);
-
-        const updRes = await sb.from("posts").update({ liked_by: arr }).eq("id", postId);
-        return { error: updRes.error, liked_by: arr };
+      toggleLike(postId, userId, shouldLike) {
+        if (shouldLike) {
+          return sb.from("likes").upsert({ post_id: postId, user_id: userId });
+        }
+        return sb.from("likes").delete().eq("post_id", postId).eq("user_id", userId);
       },
 
-      createComment({ post_id, author_email, content }) {
+      createComment({ post_id, author_id, content }) {
         return sb
           .from("comments")
-          .insert({ post_id, author_email, content })
+          .insert({ post_id, author_id, content })
           .select()
           .single();
       }
@@ -429,6 +435,15 @@
     // 5. UI : 화면 렌더링 전담
     // =========================================================================
     const UI = {
+      renderUserHeader() {
+        const { $ } = UTILS;
+        if (!STATE.currentUser) {
+          $("userInfo").textContent = "둘만의 비공개 공간";
+          return;
+        }
+        $("userInfo").textContent = `${STATE.getDisplayName(STATE.currentUser.id)} 님 접속 중`;
+      },
+
       renderAuthView(user) {
         const { $ } = UTILS;
         if (user) {
@@ -436,13 +451,13 @@
           $("appArea").classList.remove("hidden");
           $("logoutBtn").classList.remove("hidden");
           $("refreshBtn").classList.remove("hidden");
-          $("userInfo").textContent = `${STATE.getDisplayName(user.email)} 님 접속 중`;
+          this.renderUserHeader();
         } else {
           $("authCard").classList.remove("hidden");
           $("appArea").classList.add("hidden");
           $("logoutBtn").classList.add("hidden");
           $("refreshBtn").classList.add("hidden");
-          $("userInfo").textContent = "둘만의 비공개 공간";
+          this.renderUserHeader();
           $("feedList").innerHTML = "";
         }
       },
@@ -455,7 +470,7 @@
         const { escapeHtml, formatDate } = UTILS;
         return `
           <div class="comment-item" data-comment-id="${c.id}">
-            <div class="comment-author">${escapeHtml(STATE.getDisplayName(c.author_email))} · ${escapeHtml(formatDate(c.created_at))}</div>
+            <div class="comment-author">${escapeHtml(STATE.getDisplayName(c.author_id))} · ${escapeHtml(formatDate(c.created_at))}</div>
             <div>${escapeHtml(c.content)}</div>
           </div>
         `;
@@ -469,11 +484,11 @@
         btn.textContent = `${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${count}`;
       },
 
-      renderPostCard(post, imgUrl, comments) {
+      renderPostCard(post, imgUrl, comments, likesSet) {
         const { escapeHtml, formatDate } = UTILS;
-        const likes = Array.isArray(post.liked_by) ? post.liked_by : [];
-        const isLiked = STATE.currentUser && likes.includes(STATE.currentUser.email);
-        const isMine = STATE.currentUser && post.author_email === STATE.currentUser.email;
+        const likeCount = likesSet ? likesSet.size : 0;
+        const isLiked = Boolean(STATE.currentUser && likesSet && likesSet.has(STATE.currentUser.id));
+        const isMine = Boolean(STATE.currentUser && post.author_id === STATE.currentUser.id);
 
         const delBtnHtml = isMine
           ? `<button type="button" class="btn-light btn-sm del-post-btn" data-id="${post.id}" data-path="${escapeHtml(post.image_path || "")}">삭제</button>`
@@ -492,14 +507,14 @@
         return `
           <div class="card" data-post-id="${post.id}">
             <div class="between">
-              <span class="post-meta"><strong>${escapeHtml(STATE.getDisplayName(post.author_email))}</strong> · ${escapeHtml(formatDate(post.created_at))}</span>
+              <span class="post-meta"><strong>${escapeHtml(STATE.getDisplayName(post.author_id))}</strong> · ${escapeHtml(formatDate(post.created_at))}</span>
               ${delBtnHtml}
             </div>
             ${contentHtml}
             ${imgHtml}
             <div class="row">
-              <button type="button" class="${isLiked ? "btn-primary" : "btn-soft"} btn-sm like-btn" data-id="${post.id}" data-liked="${isLiked ? "1" : "0"}" data-count="${likes.length}">
-                ${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${likes.length}
+              <button type="button" class="${isLiked ? "btn-primary" : "btn-soft"} btn-sm like-btn" data-id="${post.id}" data-liked="${isLiked ? "1" : "0"}" data-count="${likeCount}">
+                ${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${likeCount}
               </button>
             </div>
             <div class="comments">
@@ -520,13 +535,20 @@
         if (refreshBtn) refreshBtn.disabled = true;
         $("postMsg").textContent = "불러오는 중...";
 
-        const [postsRes, commentsRes] = await Promise.all([
+        const [profilesRes, postsRes, commentsRes, likesRes] = await Promise.all([
+          API.fetchProfiles(),
           API.fetchPosts(),
-          API.fetchComments()
+          API.fetchComments(),
+          API.fetchLikes()
         ]);
 
-        if (reqId !== STATE.feedRequestId) return; // 최신 요청만 반영
+        if (reqId !== STATE.feedRequestId) return;
         if (refreshBtn) refreshBtn.disabled = false;
+
+        if (!profilesRes.error && profilesRes.data) {
+          STATE.setProfiles(profilesRes.data);
+          this.renderUserHeader();
+        }
 
         if (postsRes.error) {
           $("postMsg").textContent = "";
@@ -539,6 +561,14 @@
           commentsRes.data.forEach((c) => {
             if (!commentsByPost[c.post_id]) commentsByPost[c.post_id] = [];
             commentsByPost[c.post_id].push(c);
+          });
+        }
+
+        const likesByPost = {};
+        if (!likesRes.error && likesRes.data) {
+          likesRes.data.forEach((l) => {
+            if (!likesByPost[l.post_id]) likesByPost[l.post_id] = new Set();
+            likesByPost[l.post_id].add(l.user_id);
           });
         }
 
@@ -557,7 +587,14 @@
         if (reqId !== STATE.feedRequestId) return;
 
         $("feedList").innerHTML = posts
-          .map((post) => this.renderPostCard(post, urlMap[post.image_path] || "", commentsByPost[post.id] || []))
+          .map((post) =>
+            this.renderPostCard(
+              post,
+              urlMap[post.image_path] || "",
+              commentsByPost[post.id] || [],
+              likesByPost[post.id] || null
+            )
+          )
           .join("");
 
         if (showToastOnDone) showToast("새로고침 완료!");
@@ -576,7 +613,6 @@
         UI.renderAuthView(STATE.currentUser);
 
         if (nextId && nextId !== prevId) {
-          // onAuthStateChange 콜백 바깥에서 비동기 쿼리 실행 (데드락 방지)
           setTimeout(() => UI.loadFeed(false), 0);
         } else if (!nextId) {
           STATE.clearCache();
@@ -664,7 +700,7 @@
           }
 
           const insRes = await API.createPost({
-            author_email: STATE.currentUser.email,
+            author_id: STATE.currentUser.id,
             content,
             image_path: imagePath
           });
@@ -683,7 +719,7 @@
           await UI.loadFeed(false);
         });
 
-        // 피드 내 클릭 (좋아요 낙관적 갱신 / 삭제 부분 제거)
+        // 피드 내 클릭 (좋아요 / 삭제)
         $("feedList").addEventListener("click", async (e) => {
           const likeBtn = e.target.closest(".like-btn");
           if (likeBtn && STATE.currentUser) {
@@ -697,15 +733,12 @@
             likeBtn.disabled = true;
             UI.updateLikeButton(likeBtn, nextLiked, nextCount);
 
-            const res = await API.toggleLike(postId, STATE.currentUser.email);
+            const res = await API.toggleLike(postId, STATE.currentUser.id, nextLiked);
             likeBtn.disabled = false;
 
             if (res.error) {
               UI.updateLikeButton(likeBtn, prevLiked, prevCount);
               showToast("좋아요 처리에 실패했습니다.", true);
-            } else if (Array.isArray(res.liked_by)) {
-              const actualLiked = res.liked_by.includes(STATE.currentUser.email);
-              UI.updateLikeButton(likeBtn, actualLiked, res.liked_by.length);
             }
             return;
           }
@@ -742,7 +775,7 @@
           }
         });
 
-        // 댓글 작성 (부분 추가)
+        // 댓글 작성
         $("feedList").addEventListener("submit", async (e) => {
           const form = e.target.closest(".comment-form");
           if (!form || !STATE.currentUser) return;
@@ -758,7 +791,7 @@
 
           const res = await API.createComment({
             post_id: postId,
-            author_email: STATE.currentUser.email,
+            author_id: STATE.currentUser.id,
             content: text
           });
 
