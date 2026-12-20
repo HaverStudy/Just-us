@@ -6,6 +6,8 @@ import { Api } from "../api.js";
 export const Push = {
   registration: null,
   isSubscribed: false,
+  endpoint: null,
+  _heartbeatTimer: null,
 
   isSupported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -40,9 +42,41 @@ export const Push = {
     btn.classList.toggle("btn-light", !this.isSubscribed);
   },
 
+  async reportActive(isActive) {
+    if (!Store.currentUser || !this.isSubscribed || !this.endpoint) return;
+    const activeUntil = isActive ? new Date(Date.now() + 25000).toISOString() : null;
+    try {
+      await Api.setPushActive(this.endpoint, activeUntil);
+    } catch (err) {
+      console.warn("[Push.reportActive]", err);
+    }
+  },
+
+  startHeartbeat() {
+    this.stopHeartbeat();
+    if (!this.isSubscribed || !this.endpoint) return;
+    if (document.visibilityState === "visible") {
+      this.reportActive(true);
+    }
+    this._heartbeatTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        this.reportActive(true);
+      }
+    }, 15000);
+  },
+
+  stopHeartbeat() {
+    if (this._heartbeatTimer) {
+      clearInterval(this._heartbeatTimer);
+      this._heartbeatTimer = null;
+    }
+  },
+
   async sync() {
     if (!this.isSupported() || !Store.currentUser) {
       this.isSubscribed = false;
+      this.endpoint = null;
+      this.stopHeartbeat();
       this.renderButton();
       return;
     }
@@ -52,6 +86,7 @@ export const Push = {
       this.registration = await navigator.serviceWorker.ready;
       const sub = await this.registration.pushManager.getSubscription();
       this.isSubscribed = Boolean(sub);
+      this.endpoint = sub ? sub.endpoint : null;
       if (sub) {
         const json = sub.toJSON();
         await Api.savePushSubscription({
@@ -60,6 +95,9 @@ export const Push = {
           p256dh: json.keys?.p256dh || "",
           auth: json.keys?.auth || ""
         });
+        this.startHeartbeat();
+      } else {
+        this.stopHeartbeat();
       }
     } catch (err) {
       console.error("[Push.sync]", err);
@@ -84,9 +122,11 @@ export const Push = {
       const existing = await this.registration.pushManager.getSubscription();
 
       if (existing) {
+        this.stopHeartbeat();
         await Api.deletePushSubscription(existing.endpoint);
         await existing.unsubscribe();
         this.isSubscribed = false;
+        this.endpoint = null;
         Utils.showToast("알림을 껐습니다.");
       } else {
         const perm = await Notification.requestPermission();
@@ -110,6 +150,8 @@ export const Push = {
           return;
         }
         this.isSubscribed = true;
+        this.endpoint = sub.endpoint;
+        this.startHeartbeat();
         Utils.showToast("알림이 켜졌습니다! 🔔");
       }
     } catch (err) {
@@ -121,5 +163,17 @@ export const Push = {
 
   bind() {
     Utils.$("pushBtn").addEventListener("click", () => this.toggle());
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        this.reportActive(true);
+      } else {
+        this.reportActive(false);
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      this.reportActive(false);
+    });
   }
 };
