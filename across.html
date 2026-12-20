@@ -6,6 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>우리만의 공간 · Our Space</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-title" content="Our Space" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     /* === 1. 디자인 토큰 === */
@@ -241,10 +246,17 @@
     .ig-profile-info { flex: 1; min-width: 0; }
     .ig-profile-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .ig-profile-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .ig-profile-name-wrap {
       display: flex;
@@ -986,8 +998,8 @@
           </div>
         </div>
         <div class="row">
+          <button type="button" id="pushBtn" class="btn-light btn-sm hidden">🔕 알림 켜기</button>
           <button type="button" id="refreshBtn" class="btn-soft btn-sm hidden">새로고침</button>
-          <button type="button" id="logoutBtn" class="btn-light btn-sm hidden">로그아웃</button>
         </div>
       </header>
 
@@ -1149,13 +1161,15 @@
 12. Presence    — 실시간 접속 상태 + 마지막 접속
 13. Profile     — 인스타형 프로필 + 모달
 14. Dm          — Love Whisper 1:1 메시지
-15. App         — 부트스트랩 + 이벤트 연결
+15. Push        — 웹 푸시(PWA) 알림 구독 관리
+16. App         — 부트스트랩 + 이벤트 연결
 
    이벤트 버스(Bus) 이벤트:
 - "tab:changed"  (tabName)   셸에서 탭 전환 시 발행
 - "data:loaded"  ()          피드 데이터 로딩 완료 시 발행
 - "post:removed" (postId)    게시물이 사라졌을 때 발행 (삭제/동기화)
 - "nav:open-profile" (userId) 프로필 열기 요청 (피드/DM → 프로필)
+- "auth:logout"  (btn)       로그아웃 요청 (프로필 → 앱)
    ============================================================================= */
 
 /* =============================================================================
@@ -1164,6 +1178,7 @@
 const CONFIG = {
   SUPABASE_URL: "https://lowioambysfdhxcxndli.supabase.co",
   SUPABASE_KEY: "sb_publishable_454Rty7QdEQaFqDZLxRuFA_RHFT8W4r",
+  VAPID_PUBLIC_KEY: "BDtUUhaOk8BSEyyWVR1n5Ln0e7tISV4jx5VsawSZLVAj8VI3IHrIb0d9NZ8PsJ8oyXLoJPRgLYynCM0D2OVh1WM",
   PHOTO_BUCKET: "photos",
   PRESENCE_CHANNEL: "our-space-presence",
   DM_CHANNEL: "our-space-dm",
@@ -1700,7 +1715,17 @@ const Api = {
       .single();
   },
 
-  deleteComment(commentId) { return sb.from("comments").delete().eq("id", commentId); }
+  deleteComment(commentId) { return sb.from("comments").delete().eq("id", commentId); },
+
+  savePushSubscription({ user_id, endpoint, p256dh, auth }) {
+    return sb
+      .from("push_subscriptions")
+      .upsert({ user_id, endpoint, p256dh, auth }, { onConflict: "endpoint" });
+  },
+
+  deletePushSubscription(endpoint) {
+    return sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  }
 };
 
 /* =============================================================================
@@ -1792,14 +1817,14 @@ const Shell = {
       $("authCard").classList.add("hidden");
       $("appArea").classList.remove("hidden");
       $("mainTabs").classList.remove("hidden");
-      $("logoutBtn").classList.remove("hidden");
+      $("pushBtn").classList.remove("hidden");
       $("refreshBtn").classList.remove("hidden");
       this.renderHeader();
     } else {
       $("authCard").classList.remove("hidden");
       $("appArea").classList.add("hidden");
       $("mainTabs").classList.add("hidden");
-      $("logoutBtn").classList.add("hidden");
+      $("pushBtn").classList.add("hidden");
       $("refreshBtn").classList.add("hidden");
       this.renderHeader();
       $("feedList").innerHTML = "";
@@ -2930,6 +2955,10 @@ const Profile = {
       ? `<button type="button" id="openProfileEditBtn" class="icon-btn" title="내 프로필 수정" aria-label="내 프로필 수정">⚙️</button>`
       : `<button type="button" class="btn-soft btn-sm back-my-profile-btn">← 내 프로필</button>`;
 
+    const logoutHtml = isMe
+      ? `<button type="button" id="logoutBtn" class="btn-light btn-sm">로그아웃</button>`
+      : "";
+
     const emptyBioText = isMe
       ? "톱니바퀴(⚙️)를 눌러 상태메시지를 적어보세요"
       : "상태메시지가 없어요";
@@ -2943,9 +2972,12 @@ const Profile = {
               <h2 class="ig-profile-name">${Utils.escapeHtml(profile?.nickname || "멤버")}</h2>
               ${actionHtml}
             </div>
-            <span class="profile-mini-status" data-user-id="${Utils.escapeHtml(targetId)}">
-              ${Components.statusPill(targetId, false)}
-            </span>
+            <div class="ig-profile-right">
+              <span class="profile-mini-status" data-user-id="${Utils.escapeHtml(targetId)}">
+                ${Components.statusPill(targetId, false)}
+              </span>
+              ${logoutHtml}
+            </div>
           </div>
           <div class="ig-stats">
             <span>게시물 <strong>${userPosts.length}</strong></span>
@@ -3133,10 +3165,15 @@ const Profile = {
   },
 
   bind() {
-    // 프로필 화면 클릭 (⚙️ 수정 / ← 내 프로필 / 게시물 타일)
+    // 프로필 화면 클릭 (⚙️ 수정 / 로그아웃 / ← 내 프로필 / 게시물 타일)
     Utils.$("profileView").addEventListener("click", (e) => {
       if (e.target.closest("#openProfileEditBtn")) {
         this.openEditModal();
+        return;
+      }
+      const logoutBtn = e.target.closest("#logoutBtn");
+      if (logoutBtn) {
+        Bus.emit("auth:logout", logoutBtn);
         return;
       }
       if (e.target.closest(".back-my-profile-btn") && Store.currentUser) {
@@ -3639,7 +3676,124 @@ const Dm = {
 };
 
 /* =============================================================================
-15. App — 부트스트랩 + 전역 이벤트 연결
+15. Push — 웹 푸시(PWA) 알림 구독 관리
+   ============================================================================= */
+const Push = {
+  registration: null,
+  isSubscribed: false,
+
+  isSupported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  },
+
+  urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  },
+
+  renderButton() {
+    const btn = Utils.$("pushBtn");
+    if (!btn) return;
+    btn.disabled = false;
+    if (!this.isSupported()) {
+      btn.textContent = "🔕 알림 켜기";
+      btn.classList.remove("btn-soft");
+      btn.classList.add("btn-light");
+      return;
+    }
+    btn.textContent = this.isSubscribed ? "🔔 알림 켜짐" : "🔕 알림 켜기";
+    btn.classList.toggle("btn-soft", this.isSubscribed);
+    btn.classList.toggle("btn-light", !this.isSubscribed);
+  },
+
+  async sync() {
+    if (!this.isSupported() || !Store.currentUser) {
+      this.isSubscribed = false;
+      this.renderButton();
+      return;
+    }
+    try {
+      this.registration = await navigator.serviceWorker.register("./sw.js");
+      const sub = await this.registration.pushManager.getSubscription();
+      this.isSubscribed = Boolean(sub);
+      if (sub) {
+        const json = sub.toJSON();
+        await Api.savePushSubscription({
+          user_id: Store.currentUser.id,
+          endpoint: sub.endpoint,
+          p256dh: json.keys?.p256dh || "",
+          auth: json.keys?.auth || ""
+        });
+      }
+    } catch (err) {
+      console.error("[Push.sync]", err);
+    }
+    this.renderButton();
+  },
+
+  async toggle() {
+    if (!Store.currentUser) return;
+    if (!this.isSupported()) {
+      Utils.showToast("아이폰은 Safari에서 '홈 화면에 추가'한 앱으로 열어야 알림을 켤 수 있어요.", true);
+      return;
+    }
+
+    const btn = Utils.$("pushBtn");
+    btn.disabled = true;
+
+    try {
+      if (!this.registration) {
+        this.registration = await navigator.serviceWorker.register("./sw.js");
+      }
+      const existing = await this.registration.pushManager.getSubscription();
+
+      if (existing) {
+        await Api.deletePushSubscription(existing.endpoint);
+        await existing.unsubscribe();
+        this.isSubscribed = false;
+        Utils.showToast("알림을 껐습니다.");
+      } else {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          Utils.showToast("알림 권한이 거부되었습니다. 기기 설정에서 허용해 주세요.", true);
+          return;
+        }
+        const sub = await this.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(CONFIG.VAPID_PUBLIC_KEY)
+        });
+        const json = sub.toJSON();
+        const res = await Api.savePushSubscription({
+          user_id: Store.currentUser.id,
+          endpoint: sub.endpoint,
+          p256dh: json.keys?.p256dh || "",
+          auth: json.keys?.auth || ""
+        });
+        if (res.error) {
+          Utils.showToast(`구독 저장 실패: ${res.error.message}`, true);
+          return;
+        }
+        this.isSubscribed = true;
+        Utils.showToast("알림이 켜졌습니다! 🔔");
+      }
+    } catch (err) {
+      Utils.showToast(`알림 설정 오류: ${err.message}`, true);
+    } finally {
+      this.renderButton();
+    }
+  },
+
+  bind() {
+    Utils.$("pushBtn").addEventListener("click", () => this.toggle());
+  }
+};
+
+/* =============================================================================
+16. App — 부트스트랩 + 전역 이벤트 연결
    ============================================================================= */
 const App = {
   handleSessionChange(user) {
@@ -3655,14 +3809,28 @@ const App = {
         Feed.load();
         Presence.start(nextId);
         Dm.start(nextId);
+        Push.sync();
       }, 0);
     } else if (!nextId) {
       Presence.stop();
       Dm.stop();
+      Push.isSubscribed = false;
       Lightbox.close();
       Profile.closeAllModals();
       Media.clearFiles();
       Store.reset();
+    }
+  },
+
+  async logout(btn) {
+    if (btn) btn.disabled = true;
+    await Presence.pingLastSeen();
+    Presence.stop();
+    Dm.stop();
+    const res = await Api.signOut();
+    if (res.error) {
+      if (btn) btn.disabled = false;
+      Utils.showToast(`로그아웃 실패: ${res.error.message}`, true);
     }
   },
 
@@ -3673,17 +3841,10 @@ const App = {
     Feed.bind([Utils.$("feedList"), Utils.$("postDetailBody")]);
     Profile.bind();
     Dm.bind();
+    Push.bind();
 
-    // 로그아웃
-    Utils.$("logoutBtn").addEventListener("click", async () => {
-      await Presence.pingLastSeen();
-      Presence.stop();
-      Dm.stop();
-      const res = await Api.signOut();
-      if (res.error) {
-        Utils.showToast(`로그아웃 실패: ${res.error.message}`, true);
-      }
-    });
+    // 로그아웃 (프로필 탭에서 발행)
+    Bus.on("auth:logout", (btn) => this.logout(btn));
 
     // 새로고침 (피드 + Love Whisper 동시 최신화)
     Utils.$("refreshBtn").addEventListener("click", async () => {
