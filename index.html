@@ -246,10 +246,17 @@
     .ig-profile-info { flex: 1; min-width: 0; }
     .ig-profile-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .ig-profile-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .ig-profile-name-wrap {
       display: flex;
@@ -993,7 +1000,6 @@
         <div class="row">
           <button type="button" id="pushBtn" class="btn-light btn-sm hidden">🔕 알림 켜기</button>
           <button type="button" id="refreshBtn" class="btn-soft btn-sm hidden">새로고침</button>
-          <button type="button" id="logoutBtn" class="btn-light btn-sm hidden">로그아웃</button>
         </div>
       </header>
 
@@ -1163,6 +1169,7 @@
 - "data:loaded"  ()          피드 데이터 로딩 완료 시 발행
 - "post:removed" (postId)    게시물이 사라졌을 때 발행 (삭제/동기화)
 - "nav:open-profile" (userId) 프로필 열기 요청 (피드/DM → 프로필)
+- "auth:logout"  (btn)       로그아웃 요청 (프로필 → 앱)
    ============================================================================= */
 
 /* =============================================================================
@@ -1811,7 +1818,6 @@ const Shell = {
       $("appArea").classList.remove("hidden");
       $("mainTabs").classList.remove("hidden");
       $("pushBtn").classList.remove("hidden");
-      $("logoutBtn").classList.remove("hidden");
       $("refreshBtn").classList.remove("hidden");
       this.renderHeader();
     } else {
@@ -1819,7 +1825,6 @@ const Shell = {
       $("appArea").classList.add("hidden");
       $("mainTabs").classList.add("hidden");
       $("pushBtn").classList.add("hidden");
-      $("logoutBtn").classList.add("hidden");
       $("refreshBtn").classList.add("hidden");
       this.renderHeader();
       $("feedList").innerHTML = "";
@@ -2950,6 +2955,10 @@ const Profile = {
       ? `<button type="button" id="openProfileEditBtn" class="icon-btn" title="내 프로필 수정" aria-label="내 프로필 수정">⚙️</button>`
       : `<button type="button" class="btn-soft btn-sm back-my-profile-btn">← 내 프로필</button>`;
 
+    const logoutHtml = isMe
+      ? `<button type="button" id="logoutBtn" class="btn-light btn-sm">로그아웃</button>`
+      : "";
+
     const emptyBioText = isMe
       ? "톱니바퀴(⚙️)를 눌러 상태메시지를 적어보세요"
       : "상태메시지가 없어요";
@@ -2963,9 +2972,12 @@ const Profile = {
               <h2 class="ig-profile-name">${Utils.escapeHtml(profile?.nickname || "멤버")}</h2>
               ${actionHtml}
             </div>
-            <span class="profile-mini-status" data-user-id="${Utils.escapeHtml(targetId)}">
-              ${Components.statusPill(targetId, false)}
-            </span>
+            <div class="ig-profile-right">
+              <span class="profile-mini-status" data-user-id="${Utils.escapeHtml(targetId)}">
+                ${Components.statusPill(targetId, false)}
+              </span>
+              ${logoutHtml}
+            </div>
           </div>
           <div class="ig-stats">
             <span>게시물 <strong>${userPosts.length}</strong></span>
@@ -3153,10 +3165,15 @@ const Profile = {
   },
 
   bind() {
-    // 프로필 화면 클릭 (⚙️ 수정 / ← 내 프로필 / 게시물 타일)
+    // 프로필 화면 클릭 (⚙️ 수정 / 로그아웃 / ← 내 프로필 / 게시물 타일)
     Utils.$("profileView").addEventListener("click", (e) => {
       if (e.target.closest("#openProfileEditBtn")) {
         this.openEditModal();
+        return;
+      }
+      const logoutBtn = e.target.closest("#logoutBtn");
+      if (logoutBtn) {
+        Bus.emit("auth:logout", logoutBtn);
         return;
       }
       if (e.target.closest(".back-my-profile-btn") && Store.currentUser) {
@@ -3805,6 +3822,18 @@ const App = {
     }
   },
 
+  async logout(btn) {
+    if (btn) btn.disabled = true;
+    await Presence.pingLastSeen();
+    Presence.stop();
+    Dm.stop();
+    const res = await Api.signOut();
+    if (res.error) {
+      if (btn) btn.disabled = false;
+      Utils.showToast(`로그아웃 실패: ${res.error.message}`, true);
+    }
+  },
+
   bind() {
     Shell.bind();
     Lightbox.bind();
@@ -3814,16 +3843,8 @@ const App = {
     Dm.bind();
     Push.bind();
 
-    // 로그아웃
-    Utils.$("logoutBtn").addEventListener("click", async () => {
-      await Presence.pingLastSeen();
-      Presence.stop();
-      Dm.stop();
-      const res = await Api.signOut();
-      if (res.error) {
-        Utils.showToast(`로그아웃 실패: ${res.error.message}`, true);
-      }
-    });
+    // 로그아웃 (프로필 탭에서 발행)
+    Bus.on("auth:logout", (btn) => this.logout(btn));
 
     // 새로고침 (피드 + Love Whisper 동시 최신화)
     Utils.$("refreshBtn").addEventListener("click", async () => {
