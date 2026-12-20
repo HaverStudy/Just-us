@@ -25,12 +25,17 @@ export const Push = {
     if (!btn) return;
     btn.disabled = false;
     if (!this.isSupported()) {
-      btn.textContent = "🔕 알림 켜기";
+      btn.textContent = "🔕";
+      btn.title = "알림 켜기";
+      btn.setAttribute("aria-label", "알림 켜기");
       btn.classList.remove("btn-soft");
       btn.classList.add("btn-light");
       return;
     }
-    btn.textContent = this.isSubscribed ? "🔔 알림 켜짐" : "🔕 알림 켜기";
+    btn.textContent = this.isSubscribed ? "🔔" : "🔕";
+    const label = this.isSubscribed ? "알림 켜짐 (눌러서 끄기)" : "알림 켜기";
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
     btn.classList.toggle("btn-soft", this.isSubscribed);
     btn.classList.toggle("btn-light", !this.isSubscribed);
   },
