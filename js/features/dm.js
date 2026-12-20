@@ -10,6 +10,7 @@ export const Dm = {
   userId: null,
   visibilityHandler: null,
   _syncingMissed: false,
+  _sending: false,
 
   start(userId) {
     if (!userId) return;
@@ -46,6 +47,7 @@ export const Dm = {
     this.channel = null;
     this.userId = null;
     this._syncingMissed = false;
+    this._sending = false;
     this.clearPendingPhoto();
     this.updateUnreadBadge();
   },
@@ -445,8 +447,8 @@ export const Dm = {
   },
 
   async handleSubmit(e) {
-    e.preventDefault();
-    if (!Store.currentUser) return;
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (!Store.currentUser || this._sending) return;
 
     const input = Utils.$("dmInput");
     const sendBtn = Utils.$("dmSendBtn");
@@ -455,54 +457,66 @@ export const Dm = {
 
     if (!content && !pendingFile) return;
 
+    const wasFocused = document.activeElement === input;
+    this._sending = true;
     sendBtn.disabled = true;
-    let imagePath = null;
 
-    if (pendingFile) {
-      const upRes = await Api.uploadPhoto(Store.currentUser.id, pendingFile, "dm");
-      if (upRes.error) {
-        sendBtn.disabled = false;
-        Utils.showToast(`사진 전송 실패: ${upRes.error.message}`, true);
-        return;
-      }
-      imagePath = upRes.imagePath;
-    }
-
-    const res = await Api.sendMessage({
-      sender_id: Store.currentUser.id,
-      content,
-      image_path: imagePath
-    });
-
-    sendBtn.disabled = false;
-
-    if (res.error || !res.data) {
-      if (imagePath) await Api.removePhotos([imagePath]);
-      Utils.showToast(`메시지 전송 실패: ${res.error?.message || "오류"}`, true);
-      return;
-    }
-
+    // 전송 직후 입력창을 비워 연속 입력이 가능하게 하고, 포커스(자판)를 유지한다.
     input.value = "";
     input.style.height = "";
-    this.clearPendingPhoto();
-
-    if (res.data.image_path) {
-      await Api.getPhotoUrlsBatch([res.data.image_path]);
+    if (wasFocused) {
+      input.focus({ preventScroll: true });
     }
 
-    if (!Store.messages.some((m) => m.id === res.data.id)) {
-      Store.messages.push(res.data);
-      Store.messages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-      this.updateUnreadBadge();
+    let imagePath = null;
 
-      if (Store.activeTab === "dm") {
-        const isLastMessage = Store.messages[Store.messages.length - 1]?.id === res.data.id;
-        if (isLastMessage) {
-          this.appendMessageNode(res.data, { scroll: true });
-        } else {
-          this.renderMessages("bottom");
+    try {
+      if (pendingFile) {
+        const upRes = await Api.uploadPhoto(Store.currentUser.id, pendingFile, "dm");
+        if (upRes.error) {
+          if (!input.value && content) input.value = content;
+          Utils.showToast(`사진 전송 실패: ${upRes.error.message}`, true);
+          return;
+        }
+        imagePath = upRes.imagePath;
+      }
+
+      const res = await Api.sendMessage({
+        sender_id: Store.currentUser.id,
+        content,
+        image_path: imagePath
+      });
+
+      if (res.error || !res.data) {
+        if (imagePath) await Api.removePhotos([imagePath]);
+        if (!input.value && content) input.value = content;
+        Utils.showToast(`메시지 전송 실패: ${res.error?.message || "오류"}`, true);
+        return;
+      }
+
+      this.clearPendingPhoto();
+
+      if (res.data.image_path) {
+        await Api.getPhotoUrlsBatch([res.data.image_path]);
+      }
+
+      if (!Store.messages.some((m) => m.id === res.data.id)) {
+        Store.messages.push(res.data);
+        Store.messages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        this.updateUnreadBadge();
+
+        if (Store.activeTab === "dm") {
+          const isLastMessage = Store.messages[Store.messages.length - 1]?.id === res.data.id;
+          if (isLastMessage) {
+            this.appendMessageNode(res.data, { scroll: true });
+          } else {
+            this.renderMessages("bottom");
+          }
         }
       }
+    } finally {
+      this._sending = false;
+      sendBtn.disabled = false;
     }
   },
 
@@ -565,6 +579,11 @@ export const Dm = {
   },
 
   bind() {
+    const input = Utils.$("dmInput");
+    const sendBtn = Utils.$("dmSendBtn");
+    const dmList = Utils.$("dmList");
+    const dmForm = Utils.$("dmForm");
+
     Utils.$("dmPhotoBtn").addEventListener("click", () => Utils.$("dmPhotoInput").click());
 
     Utils.$("dmPhotoInput").addEventListener("change", () => {
@@ -573,21 +592,98 @@ export const Dm = {
       Utils.$("dmPhotoInput").value = "";
     });
 
-    Utils.$("dmInput").addEventListener("input", () => {
-      const el = Utils.$("dmInput");
-      el.style.height = "auto";
-      el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = `${Math.min(input.scrollHeight, 110)}px`;
     });
 
-    Utils.$("dmInput").addEventListener("keydown", (e) => {
+    input.addEventListener("keydown", (e) => {
       const isTouch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
       if (!isTouch && e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
-        Utils.$("dmForm").requestSubmit();
+        dmForm.requestSubmit();
       }
     });
 
-    Utils.$("dmForm").addEventListener("submit", (e) => this.handleSubmit(e));
+    // 데스크톱/안드로이드에서 전송 버튼 클릭 시 입력창 포커스 유지
+    sendBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+
+    // 모바일(iOS/안드로이드)에서 전송 버튼 탭 시 자판이 내려가지 않도록 포커스 유지 후 전송
+    let sendTouchActive = false;
+    sendBtn.addEventListener("touchstart", () => {
+      sendTouchActive = true;
+    }, { passive: true });
+
+    sendBtn.addEventListener("touchcancel", () => {
+      sendTouchActive = false;
+    }, { passive: true });
+
+    sendBtn.addEventListener("touchend", (e) => {
+      if (!sendTouchActive) return;
+      sendTouchActive = false;
+
+      const touch = e.changedTouches && e.changedTouches[0];
+      if (!touch) return;
+      const hit = document.elementFromPoint(touch.clientX, touch.clientY);
+      if (!hit || !sendBtn.contains(hit)) return;
+
+      e.preventDefault();
+      if (!this._sending) {
+        this.handleSubmit(e);
+      }
+    });
+
+    // 채팅창 터치 또는 스크롤 시 자판 내리기
+    let listTouchStartY = 0;
+    dmList.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches[0]) {
+        listTouchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    dmList.addEventListener("touchmove", (e) => {
+      if (document.activeElement !== input) return;
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      if (Math.abs(touch.clientY - listTouchStartY) > 10) {
+        input.blur();
+      }
+    }, { passive: true });
+
+    dmList.addEventListener("click", () => {
+      if (document.activeElement === input) {
+        input.blur();
+      }
+    });
+
+    // 입력창 영역을 아래로 슬라이드하면 자판 내리기
+    const composer = dmForm.closest(".dm-composer");
+    if (composer) {
+      let compStartX = 0;
+      let compStartY = 0;
+
+      composer.addEventListener("touchstart", (e) => {
+        if (e.touches && e.touches[0]) {
+          compStartX = e.touches[0].clientX;
+          compStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      composer.addEventListener("touchmove", (e) => {
+        if (document.activeElement !== input) return;
+        const touch = e.touches && e.touches[0];
+        if (!touch) return;
+        const dy = touch.clientY - compStartY;
+        const dx = Math.abs(touch.clientX - compStartX);
+        if (dy > 24 && dy > dx) {
+          input.blur();
+        }
+      }, { passive: true });
+    }
+
+    dmForm.addEventListener("submit", (e) => this.handleSubmit(e));
     Utils.$("dmView").addEventListener("click", (e) => this.handleClick(e));
 
     Bus.on("tab:changed", (tab) => {
