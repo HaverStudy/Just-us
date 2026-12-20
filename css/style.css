@@ -21,7 +21,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  padding: 0 14px 64px;
+  padding: 0 14px calc(64px + env(safe-area-inset-bottom));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -38,7 +38,7 @@ body.modal-open { overflow: hidden; }
   background: rgba(255, 248, 250, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  padding: 14px 0 10px;
+  padding: max(14px, env(safe-area-inset-top)) 0 10px;
   margin-bottom: 6px;
 }
 header {
@@ -169,6 +169,8 @@ button {
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-primary { background: var(--accent); color: #fff; }
@@ -402,12 +404,13 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .carousel-track {
   display: flex;
   align-items: stretch;
+  min-height: 180px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
+  scroll-behavior: auto;
   overscroll-behavior-x: contain;
   overflow-anchor: none;
-  -webkit-overflow-scrolling: touch;
   border-radius: 12px;
   background: var(--media-bg);
   scrollbar-width: none;
@@ -597,7 +600,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   height: calc(100vh - 165px);
-  height: calc(100dvh - 165px);
+  height: calc(100dvh - 165px - env(safe-area-inset-bottom));
   min-height: 400px;
   max-height: 680px;
 }
@@ -859,9 +862,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
+  scroll-behavior: auto;
   overscroll-behavior-x: contain;
   overflow-anchor: none;
-  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
 .lightbox-track::-webkit-scrollbar { display: none; }
@@ -948,7 +951,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 #toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: max(24px, calc(16px + env(safe-area-inset-bottom)));
   transform: translateX(-50%) translateY(16px);
   background: rgba(31, 41, 55, 0.92);
   color: #fff;
