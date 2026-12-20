@@ -1007,3 +1007,26 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   font-size: 0.95rem;
   line-height: 1;
 }
+
+/* === 16. 모바일 DM 키보드 밀착 레이아웃 === */
+@media (max-width: 640px) {
+  body.is-dm-tab {
+    padding-bottom: 0;
+    overscroll-behavior-y: none;
+  }
+  body.is-dm-tab .dm-card {
+    margin-bottom: 0;
+    min-height: 220px;
+    max-height: none;
+  }
+  body.is-dm-tab .dm-composer {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  body.is-dm-tab.dm-kb-open .dm-composer {
+    padding-bottom: 10px;
+  }
+  body.is-dm-tab.dm-kb-open .sticky-top {
+    padding: max(6px, env(safe-area-inset-top)) 0 6px;
+    margin-bottom: 4px;
+  }
+}
