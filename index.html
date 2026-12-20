@@ -17,6 +17,7 @@
       --accent: #e11d48;
       --accent-soft: #ffe4e6;
       --border: #f3e8ec;
+      --media-bg: #f8f4f6;
       --comment-bg: #fdf2f4;
       --reply-bg: #fff6f8;
       --comment-author: #9f1239;
@@ -403,25 +404,40 @@
     }
     .carousel-track {
       display: flex;
+      align-items: stretch;
       overflow-x: auto;
+      overflow-y: hidden;
       scroll-snap-type: x mandatory;
-      scroll-behavior: smooth;
+      overscroll-behavior-x: contain;
+      overflow-anchor: none;
+      -webkit-overflow-scrolling: touch;
       border-radius: 12px;
-      background: #f9fafb;
+      background: var(--media-bg);
       scrollbar-width: none;
     }
     .carousel-track::-webkit-scrollbar { display: none; }
     .carousel-slide {
       flex: 0 0 100%;
       width: 100%;
+      min-width: 100%;
       scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--media-bg);
     }
     .carousel-slide img {
-      width: 100%;
-      max-height: 460px;
-      object-fit: cover;
+      max-width: 100%;
+      max-height: min(540px, 72vh);
+      width: auto;
+      height: auto;
+      flex: 0 0 auto;
+      object-fit: contain;
       display: block;
-      background: #f9fafb;
+      cursor: zoom-in;
+      user-select: none;
+      -webkit-user-drag: none;
     }
     .carousel-count {
       position: absolute;
@@ -451,6 +467,10 @@
       align-items: center;
       justify-content: center;
     }
+    .carousel-nav:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
     .carousel-nav.prev { left: 8px; }
     .carousel-nav.next { right: 8px; }
     .carousel-dots {
@@ -475,14 +495,24 @@
     .author-wrap { display: inline-flex; align-items: center; gap: 7px; }
     .post-meta { font-size: 0.8rem; color: var(--muted); }
     .post-content { white-space: pre-wrap; word-break: break-word; margin: 10px 0; font-size: 0.98rem; }
-    .post-img {
-      width: 100%;
-      max-height: 460px;
-      object-fit: cover;
-      border-radius: 12px;
+    .post-img-wrap {
       margin: 8px 0 10px;
-      background: #f9fafb;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--media-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .post-img {
+      max-width: 100%;
+      max-height: min(540px, 72vh);
+      width: auto;
+      height: auto;
+      flex: 0 0 auto;
+      object-fit: contain;
       display: block;
+      cursor: zoom-in;
     }
     .comments {
       margin-top: 12px;
@@ -662,12 +692,13 @@
     .dm-bubble-img {
       display: block;
       max-width: 220px;
-      width: 100%;
       max-height: 280px;
-      object-fit: cover;
+      width: auto;
+      height: auto;
+      object-fit: contain;
       border-radius: 10px;
       margin-bottom: 6px;
-      cursor: pointer;
+      cursor: zoom-in;
     }
     .dm-bubble-img:last-child { margin-bottom: 0; }
     .dm-meta {
@@ -767,7 +798,156 @@
       margin-bottom: 0;
     }
 
-    /* === 12. 토스트 알림 === */
+    /* === 12. 사진 전체보기 라이트박스 === */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: rgba(10, 10, 14, 0.94);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .lightbox-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 16px 12px;
+      pointer-events: none;
+    }
+    .lightbox-counter {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .lightbox-close {
+      pointer-events: auto;
+      margin-left: auto;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 1.15rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .lightbox-close:hover { background: rgba(255, 255, 255, 0.28); }
+    .lightbox-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .lightbox-track {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      overflow-anchor: none;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .lightbox-track::-webkit-scrollbar { display: none; }
+    .lightbox-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      min-width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 14px calc(44px + env(safe-area-inset-bottom));
+    }
+    .lightbox-slide img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      flex: 0 0 auto;
+      object-fit: contain;
+      display: block;
+      border-radius: 6px;
+      -webkit-user-drag: none;
+    }
+    .lightbox-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 1.45rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .lightbox-nav:hover:not(:disabled) { background: rgba(255, 255, 255, 0.3); }
+    .lightbox-nav:disabled { opacity: 0.22; cursor: default; }
+    .lightbox-nav.prev { left: 14px; }
+    .lightbox-nav.next { right: 14px; }
+    .lightbox-dots {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      pointer-events: none;
+    }
+    .lightbox-dot {
+      pointer-events: auto;
+      width: 8px;
+      height: 8px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .lightbox-dot.active {
+      background: #fff;
+      transform: scale(1.25);
+    }
+    @media (max-width: 640px) {
+      .lightbox-nav {
+        width: 34px;
+        height: 34px;
+        font-size: 1.2rem;
+      }
+      .lightbox-nav.prev { left: 8px; }
+      .lightbox-nav.next { right: 8px; }
+    }
+
+    /* === 13. 토스트 알림 === */
     #toast {
       position: fixed;
       left: 50%;
@@ -931,6 +1111,20 @@
     </div>
   </div>
 
+  <!-- 사진 전체보기 라이트박스 -->
+  <div id="photoLightbox" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="사진 전체보기">
+    <div class="lightbox-top">
+      <span id="lightboxCounter" class="lightbox-counter hidden">1 / 1</span>
+      <button type="button" id="closeLightboxBtn" class="lightbox-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="lightbox-stage">
+      <div id="lightboxTrack" class="lightbox-track"></div>
+      <button type="button" id="lightboxPrevBtn" class="lightbox-nav prev hidden" data-lb-dir="-1" aria-label="이전 사진">‹</button>
+      <button type="button" id="lightboxNextBtn" class="lightbox-nav next hidden" data-lb-dir="1" aria-label="다음 사진">›</button>
+    </div>
+    <div id="lightboxDots" class="lightbox-dots hidden"></div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -941,30 +1135,31 @@
    우리만의 공간 · Our Space — 클라이언트 애플리케이션
    -----------------------------------------------------------------------------
    모듈 지도 (각 모듈은 자기보다 "위"에 정의된 모듈에만 의존 — 순방향 의존성):
-     1. CONFIG      — 환경 상수
-     2. Utils       — 순수 헬퍼 / DOM 헬퍼 / 토스트
-     3. Bus         — 모듈 간 느슨한 결합을 위한 미니 이벤트 버스
-     4. Store       — 전역 상태 (단일 진실 원천, DOM 접근 없음)
-     5. Api         — Supabase 호출 전담
-     6. Components  — 공용 HTML 조각 (아바타 / 상태 배지 / 접속 상태)
-     7. Shell       — 헤더 / 탭 / 로그인 화면 전환 (뷰 전환만 담당)
-     8. Media       — 사진 미리보기 + 갤러리/캐러셀
-     9. Comments    — 댓글·대댓글 렌더링 + 등록/삭제
-    10. Feed        — 게시물 카드 + 피드 로딩 + 좋아요/삭제
-    11. Presence    — 실시간 접속 상태 + 마지막 접속
-    12. Profile     — 인스타형 프로필 + 모달
-    13. Dm          — Love Whisper 1:1 메시지
-    14. App         — 부트스트랩 + 이벤트 연결
+ 1. CONFIG      — 환경 상수
+ 2. Utils       — 순수 헬퍼 / DOM 헬퍼 / 토스트
+ 3. Bus         — 모듈 간 느슨한 결합을 위한 미니 이벤트 버스
+ 4. Store       — 전역 상태 (단일 진실 원천, DOM 접근 없음)
+ 5. Api         — Supabase 호출 전담
+ 6. Components  — 공용 HTML 조각 (아바타 / 상태 배지 / 접속 상태)
+ 7. Shell       — 헤더 / 탭 / 로그인 화면 전환 (뷰 전환만 담당)
+ 8. Media       — 사진 미리보기 + 갤러리/캐러셀
+ 9. Lightbox    — 사진 전체보기 + 스와이프/키보드 탐색
+10. Comments    — 댓글·대댓글 렌더링 + 등록/삭제
+11. Feed        — 게시물 카드 + 피드 로딩 + 좋아요/삭제
+12. Presence    — 실시간 접속 상태 + 마지막 접속
+13. Profile     — 인스타형 프로필 + 모달
+14. Dm          — Love Whisper 1:1 메시지
+15. App         — 부트스트랩 + 이벤트 연결
 
    이벤트 버스(Bus) 이벤트:
-    - "tab:changed"  (tabName)   셸에서 탭 전환 시 발행
-    - "data:loaded"  ()          피드 데이터 로딩 완료 시 발행
-    - "post:removed" (postId)    게시물이 사라졌을 때 발행 (삭제/동기화)
-    - "nav:open-profile" (userId) 프로필 열기 요청 (피드/DM → 프로필)
+- "tab:changed"  (tabName)   셸에서 탭 전환 시 발행
+- "data:loaded"  ()          피드 데이터 로딩 완료 시 발행
+- "post:removed" (postId)    게시물이 사라졌을 때 발행 (삭제/동기화)
+- "nav:open-profile" (userId) 프로필 열기 요청 (피드/DM → 프로필)
    ============================================================================= */
 
 /* =============================================================================
-   1. CONFIG
+1. CONFIG
    ============================================================================= */
 const CONFIG = {
   SUPABASE_URL: "https://lowioambysfdhxcxndli.supabase.co",
@@ -984,7 +1179,7 @@ const CONFIG = {
 };
 
 /* =============================================================================
-   2. Utils — 순수 헬퍼 (this 없이 어디서든 안전하게 호출 가능)
+2. Utils — 순수 헬퍼 (this 없이 어디서든 안전하게 호출 가능)
    ============================================================================= */
 let _toastTimer = null;
 
@@ -1102,8 +1297,10 @@ const Utils = {
   },
 
   syncBodyModalLock() {
-    const hasOpenModal = Boolean(document.querySelector(".modal-backdrop:not(.hidden)"));
-    document.body.classList.toggle("modal-open", hasOpenModal);
+    const hasOpenOverlay = Boolean(
+      document.querySelector(".modal-backdrop:not(.hidden), .lightbox-backdrop:not(.hidden)")
+    );
+    document.body.classList.toggle("modal-open", hasOpenOverlay);
   },
 
   resizeImage(file, maxWidth = CONFIG.IMAGE_MAX_WIDTH, quality = CONFIG.IMAGE_QUALITY) {
@@ -1198,7 +1395,7 @@ const Utils = {
 };
 
 /* =============================================================================
-   3. Bus — 미니 이벤트 버스 (모듈 간 직접 호출 대신 느슨한 결합)
+3. Bus — 미니 이벤트 버스 (모듈 간 직접 호출 대신 느슨한 결합)
    ============================================================================= */
 const Bus = {
   handlers: {},
@@ -1228,7 +1425,7 @@ const Bus = {
 };
 
 /* =============================================================================
-   4. Store — 전역 상태 (단일 진실 원천). DOM 조작 없음.
+4. Store — 전역 상태 (단일 진실 원천). DOM 조작 없음.
    ============================================================================= */
 const Store = {
   currentUser: null,
@@ -1337,7 +1534,7 @@ const Store = {
 };
 
 /* =============================================================================
-   5. Api — Supabase 호출 전담
+5. Api — Supabase 호출 전담
    ============================================================================= */
 let sb = null;
 
@@ -1507,7 +1704,7 @@ const Api = {
 };
 
 /* =============================================================================
-   6. Components — 공용 HTML 조각 (아바타 / 상태 배지 / 접속 상태)
+6. Components — 공용 HTML 조각 (아바타 / 상태 배지 / 접속 상태)
    ============================================================================= */
 const Components = {
   avatar(userId, sizeClass = "avatar-md", clickable = false) {
@@ -1565,7 +1762,7 @@ const Components = {
 };
 
 /* =============================================================================
-   7. Shell — 헤더 / 탭 / 로그인 화면 전환 (뷰 전환만 담당)
+7. Shell — 헤더 / 탭 / 로그인 화면 전환 (뷰 전환만 담당)
    ============================================================================= */
 const Shell = {
   renderHeader() {
@@ -1646,7 +1843,7 @@ const Shell = {
 };
 
 /* =============================================================================
-   8. Media — 사진 선택 미리보기 + 갤러리/캐러셀
+8. Media — 사진 선택 미리보기 + 갤러리/캐러셀
    ============================================================================= */
 const Media = {
   addFiles(fileList) {
@@ -1712,18 +1909,22 @@ const Media = {
     }
   },
 
-  renderPostGallery(imageUrls) {
+  renderPostGallery(imageUrls, postId) {
     const urls = (imageUrls || []).filter(Boolean);
     if (!urls.length) return "";
     if (urls.length === 1) {
-      return `<img src="${Utils.escapeHtml(urls[0])}" alt="첨부 사진" class="post-img" loading="lazy" />`;
+      return `
+        <div class="post-img-wrap">
+          <img src="${Utils.escapeHtml(urls[0])}" alt="첨부 사진" class="post-img" loading="lazy" data-lightbox-post="${postId}" data-photo-index="0" />
+        </div>
+      `;
     }
 
     const slidesHtml = urls
       .map(
         (url, idx) => `
           <div class="carousel-slide">
-            <img src="${Utils.escapeHtml(url)}" alt="첨부 사진 ${idx + 1}" loading="lazy" />
+            <img src="${Utils.escapeHtml(url)}" alt="첨부 사진 ${idx + 1}" loading="${idx === 0 ? "eager" : "lazy"}" draggable="false" data-lightbox-post="${postId}" data-photo-index="${idx}" />
           </div>
         `
       )
@@ -1734,14 +1935,58 @@ const Media = {
       .join("");
 
     return `
-      <div class="carousel" data-total="${urls.length}">
+      <div class="carousel" data-total="${urls.length}" data-index="0" data-needs-reset="1">
         <div class="carousel-track">${slidesHtml}</div>
         <span class="carousel-count">1 / ${urls.length}</span>
-        <button type="button" class="carousel-nav prev" data-dir="-1" aria-label="이전 사진">‹</button>
+        <button type="button" class="carousel-nav prev" data-dir="-1" aria-label="이전 사진" disabled>‹</button>
         <button type="button" class="carousel-nav next" data-dir="1" aria-label="다음 사진">›</button>
         <div class="carousel-dots">${dotsHtml}</div>
       </div>
     `;
+  },
+
+  syncCarouselUI(carousel, idx) {
+    const total = Number(carousel.getAttribute("data-total")) || 1;
+    const safeIdx = Math.min(total - 1, Math.max(0, idx));
+    carousel.setAttribute("data-index", String(safeIdx));
+
+    const countEl = carousel.querySelector(".carousel-count");
+    if (countEl) countEl.textContent = `${safeIdx + 1} / ${total}`;
+
+    carousel.querySelectorAll(".carousel-dot").forEach((dot, i) => {
+      dot.classList.toggle("active", i === safeIdx);
+    });
+
+    const prevBtn = carousel.querySelector(".carousel-nav.prev");
+    const nextBtn = carousel.querySelector(".carousel-nav.next");
+    if (prevBtn) prevBtn.disabled = safeIdx <= 0;
+    if (nextBtn) nextBtn.disabled = safeIdx >= total - 1;
+  },
+
+  resetCarousels(root = document, { onlyPending = false } = {}) {
+    if (!root) return;
+    const selector = onlyPending ? '.carousel[data-needs-reset="1"]' : ".carousel";
+    Utils.$$(selector, root).forEach((carousel) => {
+      const track = carousel.querySelector(".carousel-track");
+      if (!track) return;
+
+      if (track.clientWidth === 0) {
+        carousel.setAttribute("data-needs-reset", "1");
+        return;
+      }
+
+      carousel.removeAttribute("data-needs-reset");
+      track.scrollLeft = 0;
+      this.syncCarouselUI(carousel, 0);
+
+      requestAnimationFrame(() => {
+        if (!carousel.isConnected) return;
+        if (carousel.getAttribute("data-index") === "0" && track.scrollLeft !== 0) {
+          track.scrollLeft = 0;
+          this.syncCarouselUI(carousel, 0);
+        }
+      });
+    });
   },
 
   updateCarouselIndicators(track) {
@@ -1750,15 +1995,13 @@ const Media = {
     const width = track.clientWidth;
     if (!width) return;
 
+    if (carousel.dataset.navLockUntil && Date.now() < Number(carousel.dataset.navLockUntil)) {
+      return;
+    }
+
     const total = Number(carousel.getAttribute("data-total")) || 1;
     const idx = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / width)));
-
-    const countEl = carousel.querySelector(".carousel-count");
-    if (countEl) countEl.textContent = `${idx + 1} / ${total}`;
-
-    carousel.querySelectorAll(".carousel-dot").forEach((dot, i) => {
-      dot.classList.toggle("active", i === idx);
-    });
+    this.syncCarouselUI(carousel, idx);
   },
 
   handleCarouselClick(e) {
@@ -1769,17 +2012,192 @@ const Media = {
     if (!track) return true;
 
     const dir = Number(navBtn.getAttribute("data-dir")) || 1;
-    const width = track.clientWidth;
     const total = Number(carousel.getAttribute("data-total")) || 1;
-    const curIdx = Math.round(track.scrollLeft / width);
+    const width = track.clientWidth;
+    const rawIdx = carousel.getAttribute("data-index");
+    const curIdx = rawIdx !== null && rawIdx !== ""
+      ? Number(rawIdx)
+      : (width ? Math.round(track.scrollLeft / width) : 0);
     const nextIdx = Math.min(total - 1, Math.max(0, curIdx + dir));
-    track.scrollTo({ left: nextIdx * width, behavior: "smooth" });
+    if (nextIdx === curIdx) return true;
+
+    const slides = track.querySelectorAll(".carousel-slide");
+    const targetLeft = slides[nextIdx] ? slides[nextIdx].offsetLeft : nextIdx * width;
+
+    carousel.dataset.navLockUntil = String(Date.now() + 350);
+    this.syncCarouselUI(carousel, nextIdx);
+    track.scrollTo({ left: targetLeft, behavior: "smooth" });
     return true;
   }
 };
 
 /* =============================================================================
-   9. Comments — 댓글·대댓글 트리 렌더링 + 등록/삭제
+9. Lightbox — 사진 전체보기 + 스와이프/키보드 탐색
+   ============================================================================= */
+const Lightbox = {
+  isOpen: false,
+  urls: [],
+  index: 0,
+  navLockUntil: 0,
+
+  open(urls, startIndex = 0) {
+    const clean = (urls || []).filter(Boolean);
+    if (!clean.length) return;
+
+    this.urls = clean;
+    this.index = Math.min(clean.length - 1, Math.max(0, Number(startIndex) || 0));
+    this.navLockUntil = 0;
+    this.isOpen = true;
+
+    const multi = clean.length > 1;
+    const track = Utils.$("lightboxTrack");
+    const dotsEl = Utils.$("lightboxDots");
+
+    track.innerHTML = clean
+      .map(
+        (url, idx) => `
+          <div class="lightbox-slide" data-lb-slide="${idx}">
+            <img src="${Utils.escapeHtml(url)}" alt="사진 ${idx + 1}" draggable="false" />
+          </div>
+        `
+      )
+      .join("");
+
+    dotsEl.innerHTML = multi
+      ? clean
+          .map(
+            (_, idx) =>
+              `<button type="button" class="lightbox-dot${idx === this.index ? " active" : ""}" data-lb-dot="${idx}" aria-label="${idx + 1}번째 사진"></button>`
+          )
+          .join("")
+      : "";
+
+    Utils.$("lightboxCounter").classList.toggle("hidden", !multi);
+    Utils.$("lightboxPrevBtn").classList.toggle("hidden", !multi);
+    Utils.$("lightboxNextBtn").classList.toggle("hidden", !multi);
+    dotsEl.classList.toggle("hidden", !multi);
+
+    Utils.$("photoLightbox").classList.remove("hidden");
+    Utils.syncBodyModalLock();
+
+    const align = () => this.alignCurrentSlide();
+    align();
+    requestAnimationFrame(align);
+  },
+
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.urls = [];
+    this.index = 0;
+    this.navLockUntil = 0;
+    Utils.$("photoLightbox").classList.add("hidden");
+    Utils.$("lightboxTrack").innerHTML = "";
+    Utils.$("lightboxDots").innerHTML = "";
+    Utils.syncBodyModalLock();
+  },
+
+  syncUI(idx) {
+    const total = this.urls.length;
+    if (!total) return;
+    const safeIdx = Math.min(total - 1, Math.max(0, idx));
+    this.index = safeIdx;
+
+    const counter = Utils.$("lightboxCounter");
+    if (counter) counter.textContent = `${safeIdx + 1} / ${total}`;
+
+    Utils.$$(".lightbox-dot", Utils.$("lightboxDots")).forEach((dot, i) => {
+      dot.classList.toggle("active", i === safeIdx);
+    });
+
+    const prevBtn = Utils.$("lightboxPrevBtn");
+    const nextBtn = Utils.$("lightboxNextBtn");
+    if (prevBtn) prevBtn.disabled = safeIdx <= 0;
+    if (nextBtn) nextBtn.disabled = safeIdx >= total - 1;
+  },
+
+  alignCurrentSlide() {
+    if (!this.isOpen) return;
+    const track = Utils.$("lightboxTrack");
+    if (!track || !track.clientWidth) return;
+    const slides = track.querySelectorAll(".lightbox-slide");
+    const targetLeft = slides[this.index] ? slides[this.index].offsetLeft : this.index * track.clientWidth;
+    track.scrollLeft = targetLeft;
+    this.syncUI(this.index);
+  },
+
+  goTo(targetIdx, smooth = true) {
+    if (!this.isOpen || this.urls.length <= 1) return;
+    const safeIdx = Math.min(this.urls.length - 1, Math.max(0, targetIdx));
+    if (safeIdx === this.index) return;
+
+    const track = Utils.$("lightboxTrack");
+    if (!track || !track.clientWidth) return;
+    const slides = track.querySelectorAll(".lightbox-slide");
+    const targetLeft = slides[safeIdx] ? slides[safeIdx].offsetLeft : safeIdx * track.clientWidth;
+
+    this.navLockUntil = smooth ? Date.now() + 350 : 0;
+    this.syncUI(safeIdx);
+    track.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+  },
+
+  step(dir) {
+    this.goTo(this.index + dir, true);
+  },
+
+  handleScroll() {
+    if (!this.isOpen) return;
+    if (Date.now() < this.navLockUntil) return;
+    const track = Utils.$("lightboxTrack");
+    if (!track || !track.clientWidth) return;
+    const idx = Math.min(this.urls.length - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)));
+    if (idx !== this.index) {
+      this.syncUI(idx);
+    }
+  },
+
+  bind() {
+    const overlay = Utils.$("photoLightbox");
+    const track = Utils.$("lightboxTrack");
+
+    Utils.$("closeLightboxBtn").addEventListener("click", () => this.close());
+
+    overlay.addEventListener("click", (e) => {
+      const navBtn = e.target.closest("[data-lb-dir]");
+      if (navBtn) {
+        this.step(Number(navBtn.getAttribute("data-lb-dir")) || 1);
+        return;
+      }
+
+      const dotBtn = e.target.closest("[data-lb-dot]");
+      if (dotBtn) {
+        this.goTo(Number(dotBtn.getAttribute("data-lb-dot")) || 0, true);
+        return;
+      }
+
+      if (e.target.classList.contains("lightbox-slide") || e.target === overlay) {
+        this.close();
+      }
+    });
+
+    track.addEventListener(
+      "pointerdown",
+      () => {
+        this.navLockUntil = 0;
+      },
+      { passive: true }
+    );
+
+    track.addEventListener("scroll", () => this.handleScroll(), { passive: true });
+
+    window.addEventListener("resize", () => {
+      if (this.isOpen) this.alignCurrentSlide();
+    });
+  }
+};
+
+/* =============================================================================
+10. Comments — 댓글·대댓글 트리 렌더링 + 등록/삭제
    ============================================================================= */
 const Comments = {
   groupByParent(comments) {
@@ -2015,9 +2433,11 @@ const Comments = {
 };
 
 /* =============================================================================
-   10. Feed — 게시물 카드 + 피드 로딩 + 좋아요/삭제
+11. Feed — 게시물 카드 + 피드 로딩 + 좋아요/삭제
    ============================================================================= */
 const Feed = {
+  _pointerStart: null,
+
   emptyState() {
     return '<div class="card empty-state" style="text-align:center; color:#6b7280;">아직 올라온 글이 없어요. 첫 기록을 남겨보세요!</div>';
   },
@@ -2062,7 +2482,7 @@ const Feed = {
           ${delBtnHtml}
         </div>
         ${contentHtml}
-        ${Media.renderPostGallery(imageUrls)}
+        ${Media.renderPostGallery(imageUrls, post.id)}
         <div class="row">
           <button type="button" class="${isLiked ? "btn-primary" : "btn-soft"} btn-sm like-btn" data-id="${post.id}" data-liked="${isLiked ? "1" : "0"}" data-count="${likeCount}">
             ${isLiked ? "♥ 좋아요 " : "♡ 좋아요 "}${likeCount}
@@ -2127,11 +2547,13 @@ const Feed = {
     Utils.$("feedList").innerHTML = Store.posts.length
       ? Store.posts.map((p) => this.card(p)).join("")
       : this.emptyState();
+    Media.resetCarousels(Utils.$("feedList"));
 
     if (Store.activeModalPostId) {
       const updated = Store.getPost(Store.activeModalPostId);
       if (updated) {
         Utils.$("postDetailBody").innerHTML = this.card(updated);
+        Media.resetCarousels(Utils.$("postDetailBody"));
       } else {
         Bus.emit("post:removed", Store.activeModalPostId);
       }
@@ -2213,7 +2635,23 @@ const Feed = {
     // 2) 캐러셀 네비게이션
     if (Media.handleCarouselClick(e)) return;
 
-    // 3) 좋아요
+    // 3) 사진 클릭 -> 라이트박스 전체보기
+    const photoEl = e.target.closest("[data-lightbox-post]");
+    if (photoEl) {
+      if (this._pointerStart) {
+        const dx = Math.abs(e.clientX - this._pointerStart.x);
+        const dy = Math.abs(e.clientY - this._pointerStart.y);
+        if (dx > 10 || dy > 10) return;
+      }
+      const postId = Number(photoEl.getAttribute("data-lightbox-post"));
+      const startIdx = Number(photoEl.getAttribute("data-photo-index")) || 0;
+      const post = Store.getPost(postId);
+      const urls = Utils.postImagePaths(post).map((p) => Store.cachedUrl(p)).filter(Boolean);
+      if (urls.length) Lightbox.open(urls, startIdx);
+      return;
+    }
+
+    // 4) 좋아요
     const likeBtn = e.target.closest(".like-btn");
     if (likeBtn && Store.currentUser) {
       if (likeBtn.disabled) return;
@@ -2221,14 +2659,14 @@ const Feed = {
       return;
     }
 
-    // 4) 글 삭제
+    // 5) 글 삭제
     const delBtn = e.target.closest(".del-post-btn");
     if (delBtn && Store.currentUser) {
       await this.deletePost(delBtn);
       return;
     }
 
-    // 5) 댓글/대댓글
+    // 6) 댓글/대댓글
     await Comments.handleClick(e);
   },
 
@@ -2257,6 +2695,17 @@ const Feed = {
       container.addEventListener("click", (e) => this.handleClick(e));
       container.addEventListener("submit", (e) => Comments.handleSubmit(e));
       container.addEventListener(
+        "pointerdown",
+        (e) => {
+          this._pointerStart = { x: e.clientX, y: e.clientY };
+          const carousel = e.target.closest(".carousel");
+          if (carousel && !e.target.closest(".carousel-nav")) {
+            delete carousel.dataset.navLockUntil;
+          }
+        },
+        true
+      );
+      container.addEventListener(
         "scroll",
         (e) => {
           if (e.target.classList && e.target.classList.contains("carousel-track")) {
@@ -2265,6 +2714,12 @@ const Feed = {
         },
         true
       );
+    });
+
+    Bus.on("tab:changed", (tab) => {
+      if (tab === "feed") {
+        Media.resetCarousels(Utils.$("feedList"), { onlyPending: true });
+      }
     });
   },
 
@@ -2321,7 +2776,7 @@ const Feed = {
 };
 
 /* =============================================================================
-   11. Presence — 실시간 접속 상태 + 마지막 접속 시각
+12. Presence — 실시간 접속 상태 + 마지막 접속 시각
    ============================================================================= */
 const Presence = {
   channel: null,
@@ -2446,7 +2901,7 @@ const Presence = {
 };
 
 /* =============================================================================
-   12. Profile — 인스타형 프로필 + 모달
+13. Profile — 인스타형 프로필 + 모달
    ============================================================================= */
 const Profile = {
   openUserProfile(userId) {
@@ -2588,6 +3043,7 @@ const Profile = {
     Store.activeModalPostId = postId;
     Utils.$("postDetailBody").innerHTML = Feed.card(post);
     Utils.$("postDetailModal").classList.remove("hidden");
+    Media.resetCarousels(Utils.$("postDetailBody"));
     Utils.syncBodyModalLock();
   },
 
@@ -2733,7 +3189,7 @@ const Profile = {
 };
 
 /* =============================================================================
-   13. Dm — Love Whisper 실시간 1:1 메시지
+14. Dm — Love Whisper 실시간 1:1 메시지
    ============================================================================= */
 const Dm = {
   channel: null,
@@ -3117,7 +3573,8 @@ const Dm = {
 
     const imgEl = e.target.closest("[data-dm-open-img]");
     if (imgEl) {
-      window.open(imgEl.getAttribute("data-dm-open-img"), "_blank", "noopener");
+      const url = imgEl.getAttribute("data-dm-open-img");
+      if (url) Lightbox.open([url], 0);
       return;
     }
 
@@ -3182,7 +3639,7 @@ const Dm = {
 };
 
 /* =============================================================================
-   14. App — 부트스트랩 + 전역 이벤트 연결
+15. App — 부트스트랩 + 전역 이벤트 연결
    ============================================================================= */
 const App = {
   handleSessionChange(user) {
@@ -3202,6 +3659,7 @@ const App = {
     } else if (!nextId) {
       Presence.stop();
       Dm.stop();
+      Lightbox.close();
       Profile.closeAllModals();
       Media.clearFiles();
       Store.reset();
@@ -3210,6 +3668,7 @@ const App = {
 
   bind() {
     Shell.bind();
+    Lightbox.bind();
     Feed.bindComposer();
     Feed.bind([Utils.$("feedList"), Utils.$("postDetailBody")]);
     Profile.bind();
@@ -3236,8 +3695,14 @@ const App = {
       Utils.showToast("새로고침 완료!");
     });
 
-    // ESC로 모든 모달 닫기
+    // 키보드 단축키 (라이트박스 우선, 그 외 모달 닫기)
     document.addEventListener("keydown", (e) => {
+      if (Lightbox.isOpen) {
+        if (e.key === "Escape") Lightbox.close();
+        else if (e.key === "ArrowLeft") Lightbox.step(-1);
+        else if (e.key === "ArrowRight") Lightbox.step(1);
+        return;
+      }
       if (e.key === "Escape") Profile.closeAllModals();
     });
   },
