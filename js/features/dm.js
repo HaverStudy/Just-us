@@ -11,6 +11,7 @@ export const Dm = {
   visibilityHandler: null,
   _syncingMissed: false,
   _sending: false,
+  _vpRaf: 0,
 
   start(userId) {
     if (!userId) return;
@@ -31,6 +32,7 @@ export const Dm = {
       this.syncMissedMessages();
       if (Store.activeTab === "dm") {
         this.markAsRead();
+        this.syncViewportLayout();
       }
     };
     document.addEventListener("visibilitychange", this.visibilityHandler);
@@ -50,6 +52,61 @@ export const Dm = {
     this._sending = false;
     this.clearPendingPhoto();
     this.updateUnreadBadge();
+    this.resetViewportLayout();
+  },
+
+  resetViewportLayout() {
+    document.body.classList.remove("is-dm-tab", "dm-kb-open");
+    const dmCard = Utils.$("dmView")?.querySelector(".dm-card");
+    if (dmCard) dmCard.style.height = "";
+  },
+
+  scheduleViewportSync() {
+    if (this._vpRaf) cancelAnimationFrame(this._vpRaf);
+    this._vpRaf = requestAnimationFrame(() => {
+      this._vpRaf = 0;
+      this.syncViewportLayout();
+    });
+  },
+
+  syncViewportLayout() {
+    const isDm = Store.activeTab === "dm" && Boolean(Store.currentUser);
+    if (!isDm) {
+      this.resetViewportLayout();
+      return;
+    }
+
+    document.body.classList.add("is-dm-tab");
+    const dmCard = Utils.$("dmView")?.querySelector(".dm-card");
+    if (!dmCard) return;
+
+    if (window.innerWidth > 640) {
+      document.body.classList.remove("dm-kb-open");
+      dmCard.style.height = "";
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const vpHeight = vv ? vv.height : window.innerHeight;
+    const input = Utils.$("dmInput");
+    const isFocused = document.activeElement === input;
+    const heightDiff = vv ? window.innerHeight - vv.height : 0;
+    const kbOpen = heightDiff > 100 || (isFocused && vpHeight < window.screen.height * 0.72);
+
+    document.body.classList.toggle("dm-kb-open", kbOpen);
+
+    const stickyTop = document.querySelector(".sticky-top");
+    const stickyHeight = stickyTop ? stickyTop.getBoundingClientRect().height : 0;
+    const gap = kbOpen ? 4 : 6;
+    const targetHeight = Math.max(220, Math.floor(vpHeight - stickyHeight - gap));
+    dmCard.style.height = `${targetHeight}px`;
+
+    if (kbOpen) {
+      if (window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
+      this.scrollToBottom();
+    }
   },
 
   async loadMessages({ appendOlder = false } = {}) {
@@ -307,6 +364,7 @@ export const Dm = {
 
   onTabEnter() {
     this.renderHeader();
+    this.syncViewportLayout();
     this.renderMessages("bottom");
     this.markAsRead();
   },
@@ -605,6 +663,23 @@ export const Dm = {
       }
     });
 
+    // 키보드 열림/닫힘 시 DM 높이 동기화 (iOS/안드로이드 공용)
+    input.addEventListener("focus", () => {
+      this.scheduleViewportSync();
+      setTimeout(() => this.syncViewportLayout(), 150);
+      setTimeout(() => this.syncViewportLayout(), 350);
+    });
+
+    input.addEventListener("blur", () => {
+      setTimeout(() => this.syncViewportLayout(), 100);
+    });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => this.scheduleViewportSync());
+      window.visualViewport.addEventListener("scroll", () => this.scheduleViewportSync());
+    }
+    window.addEventListener("resize", () => this.scheduleViewportSync());
+
     // 데스크톱/안드로이드에서 전송 버튼 클릭 시 입력창 포커스 유지
     sendBtn.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -687,7 +762,11 @@ export const Dm = {
     Utils.$("dmView").addEventListener("click", (e) => this.handleClick(e));
 
     Bus.on("tab:changed", (tab) => {
-      if (tab === "dm") this.onTabEnter();
+      if (tab === "dm") {
+        this.onTabEnter();
+      } else {
+        this.resetViewportLayout();
+      }
     });
     Bus.on("data:loaded", () => {
       this.renderHeader();
