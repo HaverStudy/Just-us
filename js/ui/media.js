@@ -3,8 +3,9 @@ import { Utils } from "../utils.js";
 import { Store } from "../store.js";
 import { Api } from "../api.js";
 
-// 만료된 Signed URL 이미지 재발급/사전 갱신은 앱 수명 동안 한 번만 등록한다.
+// 만료된 Signed URL 이미지 재발급/사전 갱신 및 캐러셀 초기 위치 가드는 앱 수명 동안 한 번만 등록한다.
 let imageRecoveryBound = false;
+let carouselGuardBound = false;
 const imageRecoveryInFlight = new Map();
 
 export const Media = {
@@ -128,8 +129,75 @@ export const Media = {
     if (nextBtn) nextBtn.disabled = safeIdx >= total - 1;
   },
 
+  ensureCarouselGuard() {
+    if (carouselGuardBound) return;
+    carouselGuardBound = true;
+
+    const markInteracted = (event) => {
+      const target = event.target;
+      if (!target || typeof target.closest !== "function") return;
+      const carousel = target.closest(".carousel");
+      if (!carousel) return;
+
+      carousel.dataset.userInteracted = "1";
+      if (carousel._snapResetRaf) {
+        cancelAnimationFrame(carousel._snapResetRaf);
+        carousel._snapResetRaf = 0;
+      }
+      const track = carousel.querySelector(".carousel-track");
+      if (track && track.style.scrollSnapType === "none") {
+        track.style.scrollSnapType = "";
+      }
+    };
+
+    document.addEventListener("pointerdown", markInteracted, { capture: true, passive: true });
+    document.addEventListener("touchstart", markInteracted, { capture: true, passive: true });
+    document.addEventListener("wheel", markInteracted, { capture: true, passive: true });
+    document.addEventListener("keydown", markInteracted, { capture: true, passive: true });
+
+    // 캐러셀 내 이미지가 비동기로 로드되며 레이아웃이 바뀔 때 0번 위치를 다시 고정한다.
+    document.addEventListener(
+      "load",
+      (event) => {
+        const img = event.target;
+        if (!img || img.tagName !== "IMG") return;
+        const carousel = img.closest(".carousel");
+        if (!carousel || carousel.dataset.userInteracted === "1") return;
+        Media.forceResetSingle(carousel);
+      },
+      true
+    );
+  },
+
+  forceResetSingle(carousel) {
+    if (!carousel || !carousel.isConnected) return;
+    const track = carousel.querySelector(".carousel-track");
+    if (!track || track.clientWidth === 0) return;
+
+    if (carousel._snapResetRaf) {
+      cancelAnimationFrame(carousel._snapResetRaf);
+      carousel._snapResetRaf = 0;
+    }
+
+    track.style.scrollSnapType = "none";
+    track.scrollLeft = 0;
+    this.syncCarouselUI(carousel, 0);
+
+    carousel._snapResetRaf = requestAnimationFrame(() => {
+      carousel._snapResetRaf = 0;
+      if (!carousel.isConnected) return;
+      if (carousel.dataset.userInteracted !== "1") {
+        track.scrollLeft = 0;
+        this.syncCarouselUI(carousel, 0);
+      }
+      track.style.scrollSnapType = "";
+    });
+  },
+
   resetCarousels(root = document, { onlyPending = false } = {}) {
     if (!root) return;
+    this.ensureCarouselGuard();
+
     const selector = onlyPending ? '.carousel[data-needs-reset="1"]' : ".carousel";
     Utils.$$(selector, root).forEach((carousel) => {
       const track = carousel.querySelector(".carousel-track");
@@ -141,16 +209,8 @@ export const Media = {
       }
 
       carousel.removeAttribute("data-needs-reset");
-      track.scrollLeft = 0;
-      this.syncCarouselUI(carousel, 0);
-
-      requestAnimationFrame(() => {
-        if (!carousel.isConnected) return;
-        if (carousel.getAttribute("data-index") === "0" && track.scrollLeft !== 0) {
-          track.scrollLeft = 0;
-          this.syncCarouselUI(carousel, 0);
-        }
-      });
+      delete carousel.dataset.userInteracted;
+      this.forceResetSingle(carousel);
     });
   },
 
@@ -159,6 +219,14 @@ export const Media = {
     if (!carousel) return;
     const width = track.clientWidth;
     if (!width) return;
+
+    // 유저가 만지기 전 발생한 브라우저 자동 스냅/레이아웃 스크롤은 무시하고 0번으로 복구한다.
+    if (carousel.dataset.userInteracted !== "1") {
+      if (track.scrollLeft !== 0) {
+        this.forceResetSingle(carousel);
+      }
+      return;
+    }
 
     if (carousel.dataset.navLockUntil && Date.now() < Number(carousel.dataset.navLockUntil)) {
       return;
@@ -175,6 +243,15 @@ export const Media = {
     const carousel = navBtn.closest(".carousel");
     const track = carousel?.querySelector(".carousel-track");
     if (!track) return true;
+
+    carousel.dataset.userInteracted = "1";
+    if (carousel._snapResetRaf) {
+      cancelAnimationFrame(carousel._snapResetRaf);
+      carousel._snapResetRaf = 0;
+    }
+    if (track.style.scrollSnapType === "none") {
+      track.style.scrollSnapType = "";
+    }
 
     const dir = Number(navBtn.getAttribute("data-dir")) || 1;
     const total = Number(carousel.getAttribute("data-total")) || 1;
@@ -196,6 +273,7 @@ export const Media = {
   },
 
   bindImageRecovery() {
+    this.ensureCarouselGuard();
     if (imageRecoveryBound) return;
     imageRecoveryBound = true;
 
