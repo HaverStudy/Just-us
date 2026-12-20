@@ -312,6 +312,13 @@ export const Api = {
       .upsert({ user_id, endpoint, p256dh, auth }, { onConflict: "endpoint" });
   },
 
+  setPushActive(endpoint, activeUntil) {
+    return sb
+      .from("push_subscriptions")
+      .update({ active_until: activeUntil })
+      .eq("endpoint", endpoint);
+  },
+
   deletePushSubscription(endpoint) {
     return sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
   }
