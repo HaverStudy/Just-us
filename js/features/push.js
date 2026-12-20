@@ -47,7 +47,8 @@ export const Push = {
       return;
     }
     try {
-      await navigator.serviceWorker.register("./sw.js");
+      const reg = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+      await reg.update().catch(() => {});
       this.registration = await navigator.serviceWorker.ready;
       const sub = await this.registration.pushManager.getSubscription();
       this.isSubscribed = Boolean(sub);
@@ -77,7 +78,8 @@ export const Push = {
     btn.disabled = true;
 
     try {
-      await navigator.serviceWorker.register("./sw.js");
+      const reg = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+      await reg.update().catch(() => {});
       this.registration = await navigator.serviceWorker.ready;
       const existing = await this.registration.pushManager.getSubscription();
 
