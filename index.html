@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>우리만의 공간 · Our Space</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-title" content="Our Space" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <!-- 상단 고정 영역 (헤더 + 탭 바) -->
+    <div class="sticky-top">
+      <header>
+        <div>
+          <h1>💗 Our Space</h1>
+          <div class="header-meta">
+            <span id="userInfo" class="sub">둘만의 비공개 공간</span>
+            <span id="partnerStatus" class="status-pill hidden" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" id="pushBtn" class="btn-light btn-sm hidden">🔕 알림 켜기</button>
+          <button type="button" id="refreshBtn" class="btn-soft btn-sm hidden">새로고침</button>
+        </div>
+      </header>
+
+      <nav id="mainTabs" class="tabs hidden" aria-label="메인 메뉴">
+        <button type="button" class="tab-btn active" data-tab="feed">피드</button>
+        <button type="button" class="tab-btn" data-tab="dm">
+          <span>Love Whisper</span>
+          <span id="dmUnreadBadge" class="tab-badge hidden">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="profile">프로필</button>
+      </nav>
+    </div>
+
+    <!-- 로그인 영역 -->
+    <section id="authCard" class="card">
+      <h2 style="margin:0 0 6px; font-size:1.05rem;">로그인</h2>
+      <div class="sub" style="margin-bottom:12px;">허용된 두 계정만 입장할 수 있습니다. (한 번 로그인하면 자동 유지)</div>
+      <form id="loginForm" class="stack">
+        <input type="email" id="emailInput" placeholder="이메일 주소" required autocomplete="email" />
+        <input type="password" id="passwordInput" placeholder="비밀번호" required autocomplete="current-password" />
+        <button type="submit" id="loginBtn" class="btn-primary">입장하기</button>
+      </form>
+      <div id="authMsg" class="msg"></div>
+    </section>
+
+    <!-- 메인 앱 영역 -->
+    <main id="appArea" class="hidden">
+      <!-- 피드 뷰 -->
+      <section id="feedView">
+        <div class="card">
+          <form id="postForm" class="stack">
+            <textarea id="postContent" placeholder="오늘 있었던 일이나 하고 싶은 말을 남겨보세요..."></textarea>
+            <div id="photoPreviewList" class="preview-strip"></div>
+            <div class="between">
+              <div class="row">
+                <input type="file" id="photoInput" accept="image/*" multiple class="hidden" />
+                <button type="button" id="addPhotoBtn" class="btn-light btn-sm">📷 사진 추가</button>
+                <span id="photoCountHint" class="sub"></span>
+              </div>
+              <button type="submit" id="postBtn" class="btn-primary">게시하기</button>
+            </div>
+          </form>
+          <div id="postMsg" class="msg"></div>
+        </div>
+
+        <div id="feedList"></div>
+
+        <div id="feedLoadMoreWrap" class="feed-load-more hidden">
+          <button type="button" id="feedLoadMoreBtn" class="btn-light">이전 글 더 보기</button>
+        </div>
+      </section>
+
+      <!-- Love Whisper (실시간 1:1 DM 뷰) -->
+      <section id="dmView" class="hidden">
+        <div class="card dm-card">
+          <div id="dmHeader" class="dm-header"></div>
+          <div id="dmList" class="dm-messages"></div>
+          <div class="dm-composer">
+            <div id="dmPhotoPreview" class="dm-preview-bar hidden"></div>
+            <form id="dmForm" class="dm-form">
+              <input type="file" id="dmPhotoInput" accept="image/*" class="hidden" />
+              <button type="button" id="dmPhotoBtn" class="icon-btn" title="사진 보내기" aria-label="사진 보내기">📷</button>
+              <textarea id="dmInput" class="dm-input" rows="1" placeholder="속삭일 말을 적어보세요..."></textarea>
+              <button type="submit" id="dmSendBtn" class="btn-primary" style="flex-shrink:0;">전송</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 프로필 뷰 (인스타형 프로필 + 전체 게시물 그리드) -->
+      <section id="profileView" class="hidden">
+        <div id="profileHeaderCard" class="card"></div>
+
+        <div class="card">
+          <div class="archive-head">
+            <h2 id="profilePostTitle">내 게시물</h2>
+            <span id="profilePostCount" class="sub"></span>
+          </div>
+          <div id="profilePostGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 프로필 수정 모달 (톱니바퀴 버튼으로 열림) -->
+  <div id="profileEditModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="profileEditTitle">내 프로필 수정</h2>
+        <button type="button" id="closeProfileEditBtn" class="icon-btn" aria-label="닫기">✕</button>
+      </div>
+      <form id="profileForm" class="stack">
+        <div class="row" style="gap:14px;">
+          <div id="myAvatarPreview" class="avatar avatar-lg">?</div>
+          <div style="flex:1; min-width:180px;">
+            <label class="field-label" for="avatarInput">프로필 사진</label>
+            <input type="file" id="avatarInput" accept="image/*" style="padding:7px;" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="nicknameInput">닉네임</label>
+          <input type="text" id="nicknameInput" maxlength="20" placeholder="닉네임 입력" required />
+        </div>
+        <div>
+          <label class="field-label" for="bioInput">상태메시지</label>
+          <input type="text" id="bioInput" maxlength="80" placeholder="오늘 기분이나 한마디를 적어보세요" />
+        </div>
+        <div class="between">
+          <button type="button" id="removeAvatarBtn" class="btn-light btn-sm">사진 지우기</button>
+          <button type="submit" id="saveProfileBtn" class="btn-primary">프로필 저장</button>
+        </div>
+      </form>
+      <div id="profileMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- 게시물 상세 모달 -->
+  <div id="postDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="postDetailTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="postDetailTitle">게시물</h2>
+        <button type="button" id="closePostDetailBtn" class="icon-btn" aria-label="닫기">✕</button>
+      </div>
+      <div id="postDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- 사진 전체보기 라이트박스 -->
+  <div id="photoLightbox" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="사진 전체보기">
+    <div class="lightbox-top">
+      <span id="lightboxCounter" class="lightbox-counter hidden">1 / 1</span>
+      <button type="button" id="closeLightboxBtn" class="lightbox-close" aria-label="닫기">✕</button>
+    </div>
+    <div class="lightbox-stage">
+      <div id="lightboxTrack" class="lightbox-track"></div>
+      <button type="button" id="lightboxPrevBtn" class="lightbox-nav prev hidden" data-lb-dir="-1" aria-label="이전 사진">‹</button>
+      <button type="button" id="lightboxNextBtn" class="lightbox-nav next hidden" data-lb-dir="1" aria-label="다음 사진">›</button>
+    </div>
+    <div id="lightboxDots" class="lightbox-dots hidden"></div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
